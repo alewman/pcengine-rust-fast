@@ -1,127 +1,107 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Changelog
 
-Not on crates.io; pin a commit (README, "Using it").
+Not on crates.io; pin a commit (README).
 
 ## Unreleased
 
-### Pinned by git revision (2026-11-20)
+### Pinned by git revision (2026-11-20; merged pcengine-rust `64587ee`)
 
-- **huc6280-rust is a git pin again** (`e1d24a3`, on GitHub since 2026-11-20), not a path to a
-  sibling clone; `Cargo.toml` names the `--config` patch that builds against a local checkout.
+- **huc6280-rust-fast is a git pin again** (`73f0829`, on GitHub since 2026-11-20), not a path to
+  a sibling clone; `Cargo.toml` names the `--config` patch that builds against a local checkout.
   CI no longer clones it beside the checkout.
-- `scripts/fetch_pcenginepython.sh` with `CORE_SOURCE` installs the core with its dependencies:
-  `--no-deps` had left out 6502-python, the core's frame. Its comments no longer say the
-  reference is local only.
+- Merged pcengine-rust `64587ee` (its own repin, the SPDX line `MIT AND BSD-3-Clause` on
+  `src/psg/chip.rs`, and `scripts/fetch_pcenginepython.sh` with `CORE_SOURCE` installing the
+  core with its dependencies: `--no-deps` had left out 6502-python).
+- `scripts/ab.py` takes the titles from the environment as the gate does: `LIB` (the HuCard
+  library) and `SF2` override the defaults, and without `LIB` the four library titles are looked
+  up in `$NO_INTRO_DIR`'s PC Engine set (`.zip`). It used the defaults alone, so the library
+  could not be named and the benchmark failed unless the script was edited.
 
-### The early display start (pcengine-python `03ac699`)
+### The early display start (pcengine-rust `37f17ba`, pcengine-python `03ac699`)
 
-- **A display that starts before the row is cropped** (`vdc/chip.rs` `render_line`, transcribed
-  from pcengine-python `03ac699`, local): a small HDS can put the display start inside the sync,
-  so `first` is negative. The line is drawn into a work row padded on the left, the sprites draw
-  into it (collision sees every display column), and the pad is dropped, so the row keeps
-  1365 / divider dots. This crate indexed with `first as usize` and panicked
-  (`src/vdc/chip.rs:353`); the reference's slice grew the row to 682 dots. Found by
-  supergrafx-rust on its probe card in compat and base mode (its notes on the reference, item 7).
-  New unit test `a_display_that_starts_before_the_row_is_cropped_and_the_row_keeps_its_length`.
-- The gate's reference is pcengine-python `03ac699` (`scripts/fetch_pcenginepython.sh`, which now
-  force-reinstalls the board too). The reference cache's key includes the reference's commit
-  (`scripts/lockstep.py`), so a repin starts a fresh cache; the `3318027` cache was moved aside to
-  `external/refcache-3318027`.
-- `scripts/seeded_faults.py` copies the tree with fresh modification times (`copytree`'s `copy2`
-  kept the old ones, so cargo could take a restored file for one older than the last fault's
-  build; found by supergrafx-rust).
+- **Merged pcengine-rust `37f17ba`** (local, not pushed yet): `render_line` crops a display that
+  starts before the row (a small HDS puts the display start inside the sync, so `first` is
+  negative). The fork panicked there on `first as usize`. The merge conflicted in `render_line`,
+  because the fork draws into the row in place (`background::row_into`); the fix was transcribed
+  into that shape: with no pad (every case so far) the row is drawn in place as before; with a
+  pad, the line goes into a work row of `dots + pad` that is drawn in place the same way, the
+  sprites draw into it, and the pad is split off, so the row keeps 1365 / divider dots. The base
+  board's unit test `a_display_that_starts_before_the_row_is_cropped_and_the_row_keeps_its_length`
+  came with the merge and passes.
+- The gate's reference is pcengine-python `03ac699` (`scripts/fetch_pcenginepython.sh`, now with
+  `--force-reinstall`); the reference cache key includes the reference's commit
+  (`scripts/lockstep.py`, `cache_name(case, reference=None)`). The cache was rebuilt from scratch
+  in this fork with the reference checked out under `external/pcengine-python`; the `3318027`
+  cache was moved aside to `external/refcache-3318027`. The 275 rebuilt traces are byte-identical
+  to pcengine-rust's `03ac699` cache.
+- The seeder's fresh-mtime copy and the README text: the fork had both already (`8de227a`,
+  `7c53f35`); the fork's versions were kept.
+- **Gate** (2026-11-19, `LIB` set to the 179-card library): `cargo test` 69; lockstep **275 of
+  275 identical**; save states and run-ahead 18 of 18; seeded faults **80 caught, 3 missed** (the
+  same count as before); clippy `-D warnings` (debug and release) on rustc 1.93.1 and stable
+  1.99.1, each with its own target directory and the rustup toolchain first on `PATH`; fmt;
+  wasm32 build. Speed against `7c53f35`: see the README's "Speed".
 
-The gate against `03ac699`, the reference cache rebuilt from scratch: lockstep **275 of 275
-identical** (the reference's traces byte-identical to `3318027`'s on all 275 cases: no case of
-this gate reaches a display that starts before the row); rung 5 71 of 71 and 37 of 37 switches
-and devices change a case; rung 6 18 of 18, run-ahead 18 of 18; rung 7 **63 caught, 3 missed**,
-the same as before with the seeder fixed (no earlier catch was a stale build); `cargo test` all
-pass; clippy `-D warnings` on rustc 1.93.1 and stable 1.99.1, fmt and the wasm32 build pass.
+### The clean rewrite (pcengine-rust `26ea621`)
 
-### The clean rewrite (pcengine-python `3318027`)
+The clean rewrite of 2026-11-19 ([docs/restart.md](docs/restart.md)): merges pcengine-rust
+`26ea621` (pcengine-python `3318027`, local, not pushed yet) and moves the core to
+huc6280-rust-fast `73f0829` (huc6280-rust `e1d24a3`, huc6280-python `6ce348e`; also local). The
+fork's counterparts of the withdrawn code were moved aside unread first (`7a6a3f0`).
 
-Follows pcengine-python's clean rewrite of 2026-11-19 (`3318027`, local, not pushed yet) and its
-core's, huc6280-python `6ce348e`, through huc6280-rust `e1d24a3` (also local). The Rust code that
-transcribed the withdrawn reference code was moved aside unread and transcribed again from the
-new reference ([docs/restart.md](docs/restart.md)).
-
-- **The VDC's line machine is new** (`vdc/sequencer.rs`, whole): line step at the end of the
-  horizontal sync, display start (HDS + 1) characters later (the picture's origin moves 8 dots
-  earlier: a 256-wide picture starts at dot 24 of the row, not 32), the scroll taken 16 dots before
-  the display start (`SCROLL_LATCH_DOTS`, a closed-box fit upstream), the raster compare as the
-  sync falls, vertical periods VSW + 1, VDS + 2, VDW + 1, VCR + 3 counted at line steps, burst mode
-  at each VSW entry, a display cut by the vsync gets its vblank on the next line. New constants
-  `CHARACTER_DOTS`, `FRONT_PORCH_EXTRA_LINES`, `RASTER_COMPARE_CLOCKS`, `SCROLL_LATCH_DOTS`; event
-  enum `Event` (`Step`, `Latch`, `Display`, `Raster`, `Vblank`, `Collision`); `Sequencer::new(vblank_dots)`;
-  `Sequencer::active_display` is a field (was a method).
-- **The VDC chip** (`vdc/chip.rs`): a vertical scroll counter (`bg_y_counter`) loaded from BYR
-  at the display period's start and on either BYR byte, +1 at every line step; `latch_scroll`;
-  `line_begins`, `display_period_starts`, `vblank_begins` (VD, MWR bits 6-0 into `mwr_cache`, the
-  SAT transfer); `fetch_sprites` at the line step with the manual's searched/fetched budget
-  (2.4.1 (6)); `write` rewritten (VWR, MARR, LENR, DVSSR on the high byte; BYR on either byte), and
-  it stops for the board's wait as `read` does. Removed: `latch_byr`, `latch_bxr`, `step_bg_y`,
-  `line_counter_step`, `commit_unless_dma`; `vsync` no longer touches the scroll or MWR.
-  `Vdc::new(power_on, vblank_dots, dma_resumes)` (the `vertical_at_line_start` argument is gone).
-- **The DMAs** (`vdc/dma.rs`, whole): the SAT transfer runs at the vblank event and is busy for
-  `SAT_CLOCKS` = 3 x 1365 master clocks (pcetech's "four scanlines"); it no longer sets burst mode
-  at its end; a VRAM -> VRAM word is two accesses of `ACCESS_DOTS[VM]` dots each (VM as the last
-  vblank took it); `dma_finish_without_display` replaces `dma_force_complete` for a VDC with no
-  board. Removed `SAT_DOTS`, `DMA_DOTS_PER_WORD`.
-- **Sprites**: `sprites::scan(vram, size, sat, line, mwr, limit, searched)`; `CLOCKS_PER_SPRITE`
-  removed.
-- **Board**: `BoardOptions::vertical_at_line_start` removed; `vblank_dots` default `Some(-16)`
-  (was `Some(-8)`; the same place against Covell's photographs on the new geometry; -18 fits them
-  best, a case of rung 5 now); `timer_underflow_window_mclk` default 3 (was 15, withdrawn).
-- **Timer**: `underflow_window_mclk` 3 master clocks (one PPS3 clock, a hypothesis bounded by a
-  closed-box measurement upstream).
-- **Constants re-cited**: `HSYNC_CLOCKS`, `LINE_CLOCKS`, `VSYNC_LINES` from MAME huc6260.cpp's
-  comments (BSD-3-Clause; NOTICE.md). Comments elsewhere no longer name GPL files or functions.
-- **CPU core: huc6280-rust `e1d24a3`** by path from a sibling clone until it is pushed
-  (`Cargo.toml` names the git pin to use then; CI clones it). `VanishedInterrupt::Latched` and
-  `IrqPollCycle::Mednafen` are gone from the core (the board used neither).
-- **Save states: format version 3.** The VDC's and the timer's layouts changed; versions 1 and 2
-  are refused, not converted (`tests/data/state-v2.pcestate`, a real 0.2.0 state, is the new
-  fixture).
-- The gate: `--vertical-at-line-start` removed from `pce-trace` and the reference driver; the
-  rung 5 cases `vertical-at-line-start*` replaced by `vblank-18` and `timer-window-15`; the
-  reference fetch script takes the local clones and force-reinstalls the core. Seeded faults: the
-  seven that held withdrawn lines cut unread, seventeen new ones on the new code; 63 caught, 3
-  missed (the board's wait, missed in 0.2.0 too). The seeder copied no README into its tree, so
-  `cargo test` failed there whatever the fault and counted it as caught (0.2.0's "56 caught, 0
-  missed" was wrong for five); fixed, and it now checks the unfaulted board first. New tests: the
-  DVSSR rule (only the high byte arms the SAT transfer), the version-2 refusal, the poll's lines
-  in a state, MWR's SM taken at vblank, the waited write's time. Script defaults without machine
-  paths (`LIB` required; `SF2` under `$NO_INTRO_DIR`; `COVELL` where `fetch_covell.sh` puts it).
-  SPDX headers on every source, test and script file; the MAME BSD-3-Clause sources in NOTICE.md
-  and the headers.
+- **From the base board** (pcengine-rust's CHANGELOG, "Unreleased", has the details): the VDC's
+  new line machine (`vdc/sequencer.rs`, whole; the picture's origin moves 8 dots earlier), the
+  vertical scroll counter, `write`, `fetch_sprites` with the manual's budget, `mwr_cache` at
+  vblank, the DMAs (`vdc/dma.rs`, whole; `dma_finish_without_display` replaces
+  `dma_force_complete`), the timer window 3 (was 15), `vblank_dots` default `Some(-16)`,
+  `HSYNC_CLOCKS`/`LINE_CLOCKS`/`VSYNC_LINES` re-cited from MAME's BSD-3 huc6260.cpp.
+- **API changes, inherited**: `BoardOptions::vertical_at_line_start` removed;
+  `Vdc::new(power_on, vblank_dots, dma_resumes)`; `Sequencer::new(vblank_dots)` and
+  `Sequencer::active_display` a field; `sprites::scan(vram, size, sat, line, mwr, limit,
+  searched)`; `CLOCKS_PER_SPRITE`, `SAT_DOTS`, `DMA_DOTS_PER_WORD` removed; the core's
+  `VanishedInterrupt::Latched` and `IrqPollCycle::Mednafen` removed.
+- **API change, the fork's own**: `vdc::sprites::scan_into` is gone (its reuse no longer pays:
+  below). The fork's public additions are now two, `Board::touch` and `vdc::background::row_into`.
+- **Save states: format version 3** (the VDC's and the timer's layouts changed); versions 1 and 2
+  are refused, not converted, as on the base board.
+- **The core**: huc6280-rust-fast `73f0829` by path from a sibling clone (`../huc6280-rust-fast`)
+  until it was pushed; the git pin since 2026-11-20 (above).
+- **The fork's speed changes**: every one outside the withdrawn code kept unchanged. Lost with it:
+  the line event list's reuse (old sequencer; nothing to re-apply) and the sprite list's reuse
+  (re-applied fresh, x1.024/x1.010/x0.979 on three layouts: not kept). The row buffer's reuse
+  in `render_line` was inert after the merge (the base board now drops the row at every line
+  step) and is the base board's allocation again. docs/not-kept.md.
+- **Gate** (2026-11-19): `cargo test` 68, lockstep 275 of 275 against the rebuilt cache, save
+  states 18 of 18, seeded faults 80 caught and 3 missed of 83 (the board's wait, as on
+  pcengine-rust), clippy on 1.93.1 and stable 1.99.1, fmt, wasm32. Speed: x4.624/x4.596/x4.728
+  over pcengine-rust `26ea621` on three layouts, x0.988/x1.034/x1.028 against 0.2.0.
+- **Tooling**: `scripts/ab.sh`, the layout-aware A/B (three code layouts, `ab.py` on each); the
+  seeder copies the README into its tree and checks the unfaulted tree's `cargo test` and rung 2
+  first (the 0.2.0 count of "76 caught" was overstated: every fault that reached the tests stage
+  counted as caught) and copies `src/` and `tests/` with fresh file times (with copytree's
+  `copy2` a file restored after a fault kept its old time and cargo could keep the faulted
+  build of it); `ladder.sh` defaults to 8 processes; SPDX headers on every file the fork
+  added; the reference cache rebuilt (pcengine-rust's, from `3318027`; the old one in
+  `external/refcache-v0.2.0`).
 
 ## 0.2.0 (2026-11-13)
 
-Follows pcengine-python 0.2.0 (`4c32f26`) and its core, huc6280-python 0.4.0 (`265df88`).
+Merges pcengine-rust 0.2.0 (`39b29d1` and its follow-ups: pcengine-python v0.2.0, `4c32f26`) and
+moves the CPU core to huc6280-rust-fast `90711f2` (huc6280-rust 0.2.0 merged: huc6280-python
+v0.4.0, `265df88`).
 
-- **CPU core: huc6280-rust 0.2.0** (`43e5978`, huc6280-python's issue 0005: the poll keeps the
-  lines it saw). `CpuState` gained `polled_irq_lines: Option<u8>`; the gate's CPU text carries it.
-  huc6280-rust 0.2.0 by its GitHub revision.
-- **The board's own events run while the CPU waits on a VDC access** (the reference's issue 0004
-  item 1): a VRAM DMA the CPU waits on now meets the display start, paused (C7, the default) or
-  cancelled (`dma_resumes = false`, which serves the access there). `Board::step`, `settle` and
-  `serve_vram` are the reference's `_step`, `_settle` and `_serve_vram`; `Vdc::serve` is the
-  reference's `serve` wiring (a flag here), `data_access` returns the time the access is accepted
-  at and the old loop is `wait_alone`. Because a Rust VDC cannot call the board that owns it, a
-  waiting access stops and the board serves the chip and makes the decode again;
-  `sockets::VdcAccess` hands back the VDC accesses made before the stop. Devices reach a VDC's port
-  with `BoardPins::vdc_read` / `vdc_write` (new).
-- **The PSG's level table follows `switches.silent_units`** set after construction (issue 0004
-  item 2): `Psg::level_table`, `levels_units`.
-- Removed with the reference: `Psg::acc_steps` (state), the no-op LFO reload, and
-  `PopulousCard::RAM_BANKS`. `Board::reset` documents that a power-on reset is not a power cycle.
-- **Save states: format version 2.** The CPU's state gained a field and the PSG's changed; a
-  version 1 state is refused with an error, not converted (`state.rs`, `tests/state.rs` with a
-  real 0.1.0 state).
-- New tests: `tests/vdc_wait.rs` (the reference's two wait tests, the level table, and a two-VDC
-  decode made again after a wait); seeded faults for each new behaviour.
+- **The core**: huc6280-rust-fast `90711f2`, by its GitHub revision.
+  `CpuState::polled_irq_lines`; the core records the interrupt lines at every access.
+- **From the base board** (its CHANGELOG has the details): the board's own events run while the
+  CPU waits on a VDC access (`Board::step`, `settle`, `serve_vram`, `sockets::VdcAccess`,
+  `BoardPins::vdc_read` / `vdc_write`); the PSG's level table follows `silent_units`; dead code
+  removed; save states at format version 2 (a 0.1.0 state is refused).
+- **The fork's own changes for the merge**: the fork's "decide what `touch` left" step is now
+  `decide` (the base board's new `settle` took the name); the hold of a served VDC wait is added
+  to `held` directly (the fork's `Board::hold` also calls `touch`, which is for holds left from
+  outside an access); the fork's `card_pins` hands the VDC access log too.
 
 ## 0.1.0 (2026-11-12)
 
-The board transcribed from pcengine-python v0.1.0 (`bc9b976`); all seven rungs pass.
+The speed fork of pcengine-rust 0.1.0, held in lockstep with it.

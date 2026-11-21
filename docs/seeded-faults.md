@@ -1,18 +1,26 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Seeded faults (rung 7)
 
-A gate that cannot fail proves nothing.
+**Rerun 2026-11-19 after merging pcengine-rust `37f17ba`** (the early display start crop, against
+pcengine-python `03ac699`'s cache, rebuilt here): **80 caught, 3 missed**, the same count as the
+run below. Log: `external/gate-2026-11-19-03ac699.log` (not committed; the ladder keeps only the
+last lines, so the caught and missed lists were not compared name by name).
 
-**Rerun 2026-11-19 on pcengine-python `03ac699`** (the early display start crop, its rebuilt
-reference cache) with the seeder copying its tree with fresh modification times (`copytree`'s
-`copy2` kept the old ones, a hole supergrafx-rust found in its own copy of this seeder): **63
-caught, 3 missed**, every fault caught by the same check and case as in the table below, the same
-three missed. So no earlier "caught" here was a stale-build artefact: every fault in this list is
-in the library crate, and each planted fault writes a fresh file, so cargo rebuilt the whole crate
-from the restored tree each time anyway (a stale build needs a fault whose restore is the only
-change in its crate). Log: `external/faults-2026-11-19-03ac699.log` (not committed).
+**This fork, 2026-11-19 (the clean rewrite merged, against pcengine-python `3318027`'s rebuilt
+reference cache): 80 caught, 3 missed** of 83: pcengine-rust's 66 (its table below), each caught
+by the same check as on pcengine-rust, its three misses included (the board's wait, below), and
+this fork's seventeen ("This fork's shortcuts", at the end). Log: `external/faults-2026-11-19.log`
+(not committed). The run was made on the tree before the inert row-buffer reuse was taken out
+(docs/not-kept.md); its fault `row-buffer-not-cleared` was the fourth miss, an equivalent fault,
+and is gone with the three lines; the other 83 are unaffected by that change, which leaves every
+bus cycle, pixel and allocation as it was (the gate was re-run on it). The seeder now copies the
+tree with fresh file times (with copytree's `copy2`, a file restored after a fault kept its old
+time and cargo could keep the faulted build of it); a first run without that fix was stopped and
+discarded.
 
-This is the record of the run on 2026-11-19 (the clean
+pcengine-rust's record follows.
+
+A gate that cannot fail proves nothing. This is the record of the run on 2026-11-19 (the clean
 rewrite, against pcengine-python `3318027`'s rebuilt reference cache): the 49 faults of 0.2.0 that
 did not hold withdrawn code (seven did, and were cut unread with it: docs/restart.md) and seventeen
 new ones on the new code: the line machine (`display-start-a-character-late`,
@@ -164,3 +172,51 @@ the tolerance), and `System::new` without its forced first delivery of the
 interrupt lines (all three are low at power-on, which is what the CPU
 already holds). `pad6-counts-clr-level` is caught by a unit test only: on
 every pad scan the cases make, the faulty pad's count has the right parity.
+
+## 0.2.0 (2026-11-13): 76 caught, 0 missed
+
+After the merge of pcengine-rust 0.2.0, against the rebuilt reference cache: the base board's 56 (its
+48 and the eight new ones on the VDC wait, the PSG's level table and the CPU state's
+`polled_irq_lines`; pcengine-rust's docs/seeded-faults.md has their table) and this fork's twenty
+below, **76 caught, 0 missed**. The new eight are caught by the same checks as on the base board
+(`vdc-waits-alone` and `wait-not-held` by rung 2's `base-probe`, the other six by the unit tests);
+`wait-not-held` names the fork's line (`self.held += served - mclk`: the fork adds the served wait's
+hold directly, not through `Board::hold`, which also calls `touch`). Every fault of the 0.1.0 run is
+caught by the same check as then.
+
+## This fork's shortcuts (seventeen since 2026-11-19)
+
+2026-11-19: all seventeen caught. Three of the twenty went with the clean rewrite:
+`line-events-not-emptied` (its text was in the withdrawn sequencer; cut unread),
+`sprite-list-not-emptied` (`scan_into` not kept) and `row-buffer-not-cleared` (the reuse inert
+after the merge, taken out); docs/not-kept.md. Two are now caught earlier than before:
+`next-event-forgets-the-commit` by rung 5 (`sock-path-rtype`) and `full-read-skips-the-events`
+by rung 2 (`covell`). The text below is the 2026-11-12 record.
+
+
+pcengine-rust-fast keeps the 48 above, each still caught by the same check, and adds at least
+one fault on every kept change that has code: **68 caught, 0 missed** (2026-11-12, and re-run
+on 2026-11-13 with the CPU core swapped for huc6280-rust-fast: the same). The unit tests of `tests/fork.rs` catch those that change the state but no
+bus cycle, picture or sample. The first run missed one, `next-event-forgets-the-commit`: at 12
+master clocks a cycle a VRAM write's slot always falls inside the access's own stretch, so the
+test program now runs at high CPU speed. The faults are built without LTO (the same source).
+
+| Fault | Module | What it changes | Caught by |
+| --- | --- | --- | --- |
+| `horizon-waits-for-the-underflow` | `board.rs` | the event horizon stops for the timer's underflow only, so the count is behind the clock between | `cargo test` (`every_device_is_caught_up_after_every_instruction`) |
+| `horizon-sleeps-through-a-dma` | `board.rs` | the event horizon does not stop for a running VRAM DMA: its words move late | `cargo test` (`a_port_device_that_reaches_a_vdc_from_catch_up_moves_the_horizon`) |
+| `access-keeps-the-old-horizon` | `board.rs` | what an access schedules (a VRAM commit, the timer's start) is not in the event horizon | `cargo test` (`every_device_is_caught_up_after_every_instruction`) |
+| `next-event-forgets-the-commit` | `vdc/chip.rs` | a VDC's next event leaves out a waiting VRAM access's slot | `cargo test` (`every_device_is_caught_up_after_every_instruction`) |
+| `any-card-is-plain` | `board.rs` | a card that is not this crate's own (it may hold the CPU, raise IRQ2) has its accesses cut short too | rung 5 (`sock-card-bonk`) |
+| `quiet-access-with-a-hold-waiting` | `board.rs` | a work RAM or card access is cut short with a hold from outside waiting | `cargo test` (`a_hold_from_a_port_devices_catch_up_stretches_that_ram_access`) |
+| `palette-write-waits-for-the-row-end` | `video.rs` | the capture's quick row is taken with palette writes inside the row: they show from the next row | rung 2 (`covell`) |
+| `tile-line-mirrored` | `vdc/background.rs` | the bitplane table puts a tile line's pixels in the other order | rung 2 (`covell`) |
+| `background-fine-scroll-dropped` | `vdc/background.rs` | the first tile of a background row is drawn from its left edge whatever BXR's low bits | rung 2 (`base-probe`) |
+| `any-path-is-direct` | `board.rs` | the capture reads the first VDC's row whatever pixel path is plugged in | rung 5 (`sock-path-rtype`) |
+| `port-catch-up-keeps-the-old-horizon` | `board.rs` | what a port device's `catch_up` does to a VDC is not in the event horizon | `cargo test` (`a_port_device_that_reaches_a_vdc_from_catch_up_moves_the_horizon`) |
+| `quiet-idle-cycle-not-tapped` | `board.rs` | an idle cycle before the event horizon is left out of the bus log | rung 2 (`covell`) |
+| `full-read-skips-the-events` | `board.rs` | a read cycle that reaches the event horizon does not run the events | rung 2 (`base-probe`) |
+| `rom-lent-beside-a-port-device` | `board.rs` | a RomCard's image is taken by the board although a port device could look at the card | `cargo test` (`a_rom_card_has_its_image_whenever_a_port_device_looks`) |
+| `rom-not-given-back` | `board.rs` | a RomCard's image stays with the board when the host reaches the card | `cargo test` (`a_rom_card_has_its_image_whenever_the_host_looks`) |
+| `lent-rom-bank-offsets` | `cards.rs` | the board reads a lent image's banks from the wrong place | rung 2 (`covell`) |
+| `hold-from-catch-up-waits` | `board.rs` | a hold a port device leaves from `catch_up` is not applied by a work RAM or plain card access | `cargo test` (`a_hold_from_a_port_devices_catch_up_stretches_that_ram_access`) |

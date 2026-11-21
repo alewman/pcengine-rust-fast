@@ -30,9 +30,19 @@
 //! - **`bus_log`** is the tap the reference's scripts make by wrapping the three callables
 //!   (`scripts/state_roundtrip.py`, `observe`): when it is `Some`, every cycle appends the same
 //!   words.
+//!
+//! **The speed fork's shortcuts** (none in the base board; each says so where it is, as "the
+//! fork"): the event horizon (`wake`, `events_at`, `horizon`, `touch`), under which a CPU cycle
+//! only moves the clock; the quiet access (`quiet_page`: work RAM, this crate's own cards, a
+//! `RomCard`'s image on loan, `lend_rom`), which skips `finish_access`; the port device's
+//! cycle (`port_catch_up` alone before the horizon); the direct pixel path in `end_row`; and
+//! the bus callbacks split into a short quiet case and the rest (`*_in_full`). All of them
+//! skip work only where the base board's would have found nothing to do: the state after
+//! every cycle is the base board's (tests/fork.rs).
 
 use huc6280::{Bus, Pins};
 
+use crate::cards::{PopulousCard, RomCard, Sf2Card, TennokoeCard};
 use crate::cpu_io::CpuIo;
 use crate::hardware_page::map_hardware_page;
 use crate::machine::{
@@ -131,6 +141,32 @@ pub struct Board {
     /// When `Some`, every CPU cycle appends (kind, address, value, mclk): kind 0 read, 1 write,
     /// 2 idle (address and value 0). The lockstep gate's per-cycle mode.
     pub bus_detail: Option<Vec<(u8, u32, u8, i64)>>,
+    /// The fork's event horizon: no device has anything to do before this master clock
+    /// (`horizon`), so a CPU cycle that ends before it only moves the clock. `i64::MIN` when
+    /// it is not known (`touch`), which sends the next cycle through `run_to` as the base
+    /// board does every cycle.
+    pub(crate) wake: i64,
+    /// The horizon proper (`horizon`): `wake` is this, or "every cycle" with a device on the
+    /// expansion port, whose `catch_up` is then all a cycle before `events_at` runs.
+    pub(crate) events_at: i64,
+    /// Something outside a bus access may have left a hold or a line for the next access to
+    /// apply (the host through `board_mut()`, a port device's `catch_up`): the next access
+    /// finishes in full, whatever its page.
+    pub(crate) unsettled: bool,
+    /// The card is one of this crate's own (`card_is_plain`): its accesses finish like work
+    /// RAM's.
+    pub(crate) plain_card: bool,
+    /// The pixel path is this crate's `DirectPath` (VDC 1 straight into the VCE): `end_row`
+    /// hands the capture the VDC's row itself.
+    pub(crate) direct_path: bool,
+    /// `touch` was called: `plain_card`, `direct_path` and the loan below are decided again
+    /// when the board next runs (`decide`), after whatever the host is changing.
+    pub(crate) stale: bool,
+    /// A `RomCard`'s image, on loan to the board while it runs (`lend_rom`): the card's
+    /// `data` is empty meanwhile, and `touch` gives it back before anything can look.
+    pub(crate) rom: Vec<u8>,
+    pub(crate) rom_offsets: [u32; 128],
+    pub(crate) rom_lent: bool,
 }
 
 impl Board {
@@ -205,7 +241,17 @@ impl Board {
             opcode: 0,
             bus_log: None,
             bus_detail: None,
+            wake: i64::MIN,
+            events_at: i64::MIN,
+            unsettled: true,
+            plain_card: false,
+            direct_path: false,
+            stale: true,
+            rom: Vec::new(),
+            rom_offsets: [0; 128],
+            rom_lent: false,
         };
+        board.touch();
         let divider = board.vce.dot_divider();
         for vdc in board.vdcs.iter_mut() {
             vdc.hsync(board.timeline.line_start, divider);
@@ -218,7 +264,119 @@ impl Board {
 
     /// The first VDC (the reference's `board.vdc`).
     pub fn vdc(&mut self) -> &mut Vdc {
+        self.touch();
         &mut self.vdcs[0]
+    }
+
+    /// The board was reached from outside a bus access (the host, a loaded state): forget the
+    /// event horizon, and let the next access finish in full. `System::board_mut`, `step`,
+    /// `run_frame` and `run_until` call it; a host that changes the board through
+    /// `system.cpu.bus` and then calls `system.cpu.step()` itself must too.
+    #[inline]
+    pub fn touch(&mut self) {
+        self.wake = i64::MIN;
+        self.events_at = i64::MIN;
+        self.unsettled = true;
+        self.stale = true;
+        if self.rom_lent {
+            self.return_rom();
+        }
+    }
+
+    /// What `touch` left to decide, at the first cycle after it (the host has finished).
+    #[cold]
+    fn decide(&mut self) {
+        self.stale = false;
+        self.plain_card = self.card_is_plain();
+        self.direct_path = self.pixel_path.as_any_mut().is::<DirectPath>();
+        self.lend_rom();
+    }
+
+    /// The fork: a `RomCard`'s read is `data[offset of the bank + offset in it]`; the board
+    /// does it itself, without the call through the card's trait, by taking the image for as
+    /// long as it runs. Nothing can tell: the card is reached only through the board
+    /// (`board_mut()` and the other ways in call `touch`, which gives the image back first),
+    /// through `&Board` (which cannot reach a card's fields), or by a port device or a
+    /// replacement pixel path through their pins, and with either there is no loan.
+    fn lend_rom(&mut self) {
+        if self.port.is_some() || !self.direct_path || self.rom_lent {
+            return;
+        }
+        let Some(card) = self.slot.card.as_mut() else {
+            return;
+        };
+        if let Some(card) = card.as_any_mut().downcast_mut::<RomCard>() {
+            self.rom_offsets = card.bank_offsets();
+            self.rom = std::mem::take(&mut card.data);
+            self.rom_lent = true;
+        }
+    }
+
+    fn return_rom(&mut self) {
+        self.rom_lent = false;
+        let rom = std::mem::take(&mut self.rom);
+        if let Some(card) = self.slot.card.as_mut() {
+            if let Some(card) = card.as_any_mut().downcast_mut::<RomCard>() {
+                card.data = rom;
+            }
+        }
+    }
+
+    /// `RomCard::read` on the lent image.
+    #[inline(always)]
+    fn rom_read(&self, address: u32) -> u8 {
+        let offset = self.rom_offsets[((address >> 13) & 0x7F) as usize];
+        self.rom[offset as usize + (address & 0x1FFF) as usize]
+    }
+
+    /// The fork: the card in the slot is this crate's own `RomCard`, `Sf2Card`, `PopulousCard`
+    /// or `TennokoeCard`, whose accesses use nothing of the `BoardPins` they are handed: no
+    /// hold, no interrupt line, no VDC. Any other card (an add-on's, a test's) may, and its
+    /// accesses finish in full.
+    fn card_is_plain(&mut self) -> bool {
+        self.slot.card.as_mut().is_some_and(|card| {
+            let card = card.as_any_mut();
+            card.is::<RomCard>()
+                || card.is::<Sf2Card>()
+                || card.is::<PopulousCard>()
+                || card.is::<TennokoeCard>()
+        })
+    }
+
+    /// The earliest master clock at which `run_to` has anything to do but the port device's
+    /// `catch_up`: the next line, the end of the row being drawn, each VDC's next event, the
+    /// timer's next tick (every tick, not only the underflow: the count is state).
+    /// `i64::MIN` (every cycle) while a VRAM DMA runs or waits, which moves words or its own
+    /// clock at every catch-up.
+    fn horizon(&self) -> i64 {
+        let mut at = self.timeline.next_line_start();
+        if let Some(row_at) = self.row_end {
+            at = at.min(row_at);
+        }
+        for vdc in self.vdcs.iter() {
+            if vdc.dma.running {
+                return i64::MIN;
+            }
+            if let Some(vdc_at) = vdc.next_event() {
+                at = at.min(vdc_at);
+            }
+        }
+        if let Some(tick_at) = self.cpu_io.timer.next_tick() {
+            at = at.min(tick_at);
+        }
+        at
+    }
+
+    /// Recompute the horizon. A device on the expansion port is promised a `catch_up` at
+    /// every advance (socket 5), so with one every cycle wakes.
+    #[inline]
+    fn look_ahead(&mut self) {
+        self.events_at = self.horizon();
+        self.wake = if self.port.is_some() {
+            i64::MIN
+        } else {
+            self.events_at
+        };
     }
 
     /// Mixed stereo samples (44.1 kHz) of every audio source up to the clock now.
@@ -289,7 +447,9 @@ impl Board {
         self.vdcs[index].serve_wanted = false;
         let served = self.serve_vram(index);
         if served > mclk {
-            self.hold(served - mclk);
+            // The fork: not `hold`, whose `touch` is for a hold left from outside an access;
+            // `finish_access` applies this one and recomputes the horizon.
+            self.held += served - mclk;
         }
         self.vdc_access.again(index, served.max(mclk));
     }
@@ -305,6 +465,7 @@ impl Board {
                 let cd_attached = self.cd_attached();
                 self.cpu_io.read(address & 0x1FFF, mclk, cd_attached)
             }
+            Handler::Card if self.rom_lent => self.rom_read(address),
             Handler::Card => {
                 let Board {
                     slot,
@@ -388,6 +549,7 @@ impl Board {
             Handler::CpuIo => self
                 .cpu_io
                 .write(address & 0x1FFF, value, mclk, &mut self.psg),
+            Handler::Card if self.rom_lent => {} // a plain ROM ignores writes
             Handler::Card => {
                 let Board {
                     slot,
@@ -468,6 +630,48 @@ impl Board {
         }
     }
 
+    /// The fork's shortcut: an access to work RAM or to one of this crate's own cards, with
+    /// nothing waiting (nothing left by the host, `Board::hold` included, or by a port
+    /// device's `catch_up`), has nothing to finish: no stretch (the page is below the hardware
+    /// page), no hold, no line or disable mask it could have changed, nothing scheduled.
+    #[inline(always)]
+    fn quiet_page(&self, address: u32) -> Quiet {
+        if self.unsettled || (address >> PAGE_BITS) as usize >= HARDWARE_FIRST_PAGE {
+            return Quiet::No;
+        }
+        match self.pages.handler(address) {
+            Handler::Ram => Quiet::Ram,
+            Handler::Card if self.rom_lent => Quiet::Rom,
+            Handler::Card if self.plain_card => Quiet::Card,
+            _ => Quiet::No,
+        }
+    }
+
+    /// The pins a card is handed (`page_read` and `page_write` make the same).
+    #[inline(always)]
+    fn card_pins(&mut self) -> (Option<&mut Box<dyn Card>>, BoardPins<'_>) {
+        let Board {
+            slot,
+            irq2,
+            held,
+            vdcs,
+            vdc_access,
+            opcode,
+            ..
+        } = self;
+        (
+            slot.card.as_mut(),
+            BoardPins {
+                irq2,
+                held,
+                vdcs,
+                access: vdc_access,
+                opcode: *opcode,
+                card: None,
+            },
+        )
+    }
+
     fn finish_access(&mut self, address: u32, cycle: i64, pins: &mut Pins) {
         // The disable mask a write to $1402 left (the reference's `_irq_disable_changed`,
         // called from inside the write: nothing has touched the CPU since).
@@ -485,17 +689,25 @@ impl Board {
         for vdc in self.vdcs.iter_mut() {
             self.held += vdc.take_hold();
         }
+        // The fork: the access may have scheduled something (a VRAM commit, the timer's start).
+        self.wake = i64::MIN;
+        self.events_at = i64::MIN;
         if self.held != 0 {
             let held = std::mem::take(&mut self.held);
             self.advance_with(held, Some(&mut *pins));
         }
         // the access itself (a status read) may have changed a line
         self.deliver_lines(Some(pins), false);
+        if self.events_at == i64::MIN {
+            self.look_ahead();
+        }
+        self.unsettled = false;
     }
 
     /// A device stretches the current cycle (RDY low); applied when the access returns.
     pub fn hold(&mut self, clocks: i64) {
         self.held += clocks;
+        self.touch();
     }
 
     // -- time -------------------------------------------------------------------------------------
@@ -503,13 +715,36 @@ impl Board {
     /// Let `clocks` master clocks pass and run every device up to the new time, with no CPU
     /// to hand the interrupt lines to (the reference's `advance` on a board without one).
     pub fn advance(&mut self, clocks: i64) {
+        self.touch();
         self.advance_with(clocks, None);
     }
 
+    /// The fork's shortcut: a cycle that ends before the event horizon (`wake`) moves the
+    /// clock and nothing else. The base board runs `run_to` and `deliver_lines` every cycle;
+    /// before the horizon both find nothing to do (`horizon` says why).
+    #[inline(always)]
     fn advance_with(&mut self, clocks: i64, pins: Option<&mut Pins>) {
         self.mclk += clocks;
-        self.run_to(self.mclk);
+        if self.mclk < self.wake {
+            return;
+        }
+        self.advance_events(pins);
+    }
+
+    #[inline(never)]
+    fn advance_events(&mut self, pins: Option<&mut Pins>) {
+        if self.stale {
+            self.decide();
+        }
+        if self.mclk < self.events_at {
+            // Only with a port device: nothing is due but its `catch_up`, which may raise
+            // IRQ2, hold the CPU or reach a VDC, so the lines and the horizon follow.
+            self.port_catch_up(self.mclk);
+        } else {
+            self.run_to(self.mclk);
+        }
         self.deliver_lines(pins, false);
+        self.look_ahead();
     }
 
     fn run_to(&mut self, target: i64) {
@@ -574,7 +809,11 @@ impl Board {
             chip.catch_up(target);
         }
         self.cpu_io.catch_up(target);
-        // socket 5, issue 0002: a port device acts by itself
+        self.port_catch_up(target);
+    }
+
+    /// socket 5, issue 0002: a port device acts by itself
+    fn port_catch_up(&mut self, target: i64) {
         let Board {
             slot,
             port,
@@ -595,6 +834,11 @@ impl Board {
                 card: slot.card.as_deref_mut(),
             };
             port.catch_up(target, &mut pins);
+            // The fork: a hold it left (its own, or a VDC's from an access it made) is for
+            // the next access to apply, whatever its page.
+            if *held != 0 || vdcs.iter().any(|vdc| vdc.holding()) {
+                self.unsettled = true;
+            }
         }
     }
 
@@ -626,6 +870,19 @@ impl Board {
         }
         let timing = self.row_timing.expect("a row ends after a line began");
         let dots = (LINE_CLOCKS / timing.dot_divider) as usize;
+        if self.direct_path {
+            // The fork: `DirectPath::mix` returns the first VDC's row, so the capture reads
+            // it where it lies (the base board copies every VDC's row for the path).
+            match self.vdcs[0].drawn_row(dots) {
+                Some(row) => self.capture.finish_line(&timing, row, &mut self.vce),
+                None => {
+                    let row = self.vdcs[0].pixel_row(dots);
+                    self.capture.finish_line(&timing, &row, &mut self.vce);
+                }
+            }
+            self.row_end = None;
+            return;
+        }
         let rows: Vec<Vec<u16>> = self.vdcs.iter().map(|vdc| vdc.pixel_row(dots)).collect();
         let row = self.pixel_path.mix(&timing, rows);
         self.capture.finish_line(&timing, &row, &mut self.vce);
@@ -668,6 +925,7 @@ impl Board {
     /// and the PSG manual is silent too; the PC Engine has no reset button (`ResetKind`). A host
     /// that wants to power the machine on again builds a new `Board`.
     pub fn reset(&mut self, kind: ResetKind) {
+        self.touch();
         let Board {
             slot,
             port,
@@ -716,48 +974,184 @@ impl Board {
     }
 }
 
+/// What `quiet_page` finds: work RAM, a lent ROM image (`lend_rom`), another plain card.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Quiet {
+    No,
+    Ram,
+    Rom,
+    Card,
+}
+
+// The fork: each callback is a short quiet case (the cycle ends before the event horizon and
+// the access, if any, is work RAM's or a plain card's) that keeps no register across a call,
+// and the rest out of line (`*_in_full`), which is the base board's callback.
+impl Board {
+    /// The gate's taps are on.
+    #[inline(always)]
+    fn tapped(&self) -> bool {
+        self.bus_log.is_some() | self.bus_detail.is_some()
+    }
+
+    /// `kind` 0 read, 1 write, 2 idle (address and value 0, and not in the log's first word).
+    #[cold]
+    #[inline(never)]
+    fn tap(&mut self, kind: u8, address: u32, value: u8) -> u8 {
+        if let Some(log) = self.bus_log.as_mut() {
+            if kind != 2 {
+                log.push((address as u64) << 8 | value as u64);
+            }
+            log.push((self.mclk as u64) << 2 | kind as u64);
+        }
+        if let Some(detail) = self.bus_detail.as_mut() {
+            detail.push((kind, address, value, self.mclk));
+        }
+        value
+    }
+
+    #[inline(never)]
+    fn quiet_card_read(&mut self, address: u32) -> u8 {
+        let mclk = self.mclk;
+        let (card, mut pins) = self.card_pins();
+        let value = match card {
+            Some(card) => card.read(address & ADDRESS_MASK, mclk, &mut pins),
+            None => 0xFF,
+        };
+        if self.tapped() {
+            self.tap(0, address, value);
+        }
+        value
+    }
+
+    #[inline(never)]
+    fn quiet_card_write(&mut self, address: u32, value: u8) {
+        let mclk = self.mclk;
+        let (card, mut pins) = self.card_pins();
+        if let Some(card) = card {
+            card.write(address & ADDRESS_MASK, value, mclk, &mut pins);
+        }
+        if self.tapped() {
+            self.tap(1, address, value);
+        }
+    }
+
+    /// The clock has moved by `cycle` already.
+    #[inline(never)]
+    fn read_in_full(&mut self, address: u32, cycle: i64, pins: &mut Pins) -> u8 {
+        if self.mclk >= self.wake {
+            self.advance_events(Some(pins));
+        }
+        let address_in = address & ADDRESS_MASK;
+        let value = match self.quiet_page(address_in) {
+            Quiet::Ram => self.ram.read(address_in),
+            Quiet::Rom => self.rom_read(address_in),
+            Quiet::Card => return self.quiet_card_read(address),
+            Quiet::No => {
+                let value = self.page_read(address, self.mclk);
+                self.finish_access(address, cycle, pins);
+                value
+            }
+        };
+        if self.tapped() {
+            self.tap(0, address, value);
+        }
+        value
+    }
+
+    #[inline(never)]
+    fn write_in_full(&mut self, address: u32, value: u8, cycle: i64, pins: &mut Pins) {
+        if self.mclk >= self.wake {
+            self.advance_events(Some(pins));
+        }
+        let address_in = address & ADDRESS_MASK;
+        match self.quiet_page(address_in) {
+            Quiet::Ram => self.ram.write(address_in, value),
+            Quiet::Rom => {} // a plain ROM ignores writes
+            Quiet::Card => return self.quiet_card_write(address, value),
+            Quiet::No => {
+                self.page_write(address, value, self.mclk);
+                self.finish_access(address, cycle, pins);
+            }
+        }
+        if self.tapped() {
+            self.tap(1, address, value);
+        }
+    }
+
+    #[inline(never)]
+    fn idle_in_full(&mut self, pins: &mut Pins) {
+        if self.mclk >= self.wake {
+            self.advance_events(Some(pins));
+        }
+        if self.tapped() {
+            self.tap(2, 0, 0);
+        }
+    }
+}
+
 impl Bus for Board {
     fn read(&mut self, address: u32, pins: &mut Pins) -> u8 {
         self.opcode = pins.opcode();
         let cycle = Board::cycle_clocks(pins);
-        self.advance_with(cycle, Some(pins));
-        let value = self.page_read(address, self.mclk);
-        self.finish_access(address, cycle, pins);
-        if let Some(log) = self.bus_log.as_mut() {
-            log.push((address as u64) << 8 | value as u64);
-            log.push((self.mclk as u64) << 2);
+        self.mclk += cycle;
+        if self.mclk < self.wake {
+            let address_in = address & ADDRESS_MASK;
+            match self.quiet_page(address_in) {
+                Quiet::Ram => {
+                    let value = self.ram.read(address_in);
+                    if self.tapped() {
+                        return self.tap(0, address, value);
+                    }
+                    return value;
+                }
+                Quiet::Rom => {
+                    let value = self.rom_read(address_in);
+                    if self.tapped() {
+                        return self.tap(0, address, value);
+                    }
+                    return value;
+                }
+                Quiet::Card => return self.quiet_card_read(address),
+                Quiet::No => {}
+            }
         }
-        if let Some(detail) = self.bus_detail.as_mut() {
-            detail.push((0, address, value, self.mclk));
-        }
-        value
+        self.read_in_full(address, cycle, pins)
     }
 
     fn write(&mut self, address: u32, value: u8, pins: &mut Pins) {
         self.opcode = pins.opcode();
         let cycle = Board::cycle_clocks(pins);
-        self.advance_with(cycle, Some(pins));
-        self.page_write(address, value, self.mclk);
-        self.finish_access(address, cycle, pins);
-        if let Some(log) = self.bus_log.as_mut() {
-            log.push((address as u64) << 8 | value as u64);
-            log.push((self.mclk as u64) << 2 | 1);
+        self.mclk += cycle;
+        if self.mclk < self.wake {
+            let address_in = address & ADDRESS_MASK;
+            match self.quiet_page(address_in) {
+                Quiet::Ram => {
+                    self.ram.write(address_in, value);
+                    if self.tapped() {
+                        self.tap(1, address, value);
+                    }
+                    return;
+                }
+                Quiet::Rom => {
+                    if self.tapped() {
+                        self.tap(1, address, value);
+                    }
+                    return;
+                }
+                Quiet::Card => return self.quiet_card_write(address, value),
+                Quiet::No => {}
+            }
         }
-        if let Some(detail) = self.bus_detail.as_mut() {
-            detail.push((1, address, value, self.mclk));
-        }
+        self.write_in_full(address, value, cycle, pins)
     }
 
     /// A cycle with no bus transfer (internal cycle or dummy read: nothing reacts).
     fn idle(&mut self, _address: Option<u32>, pins: &mut Pins) {
         self.opcode = pins.opcode();
-        let cycle = Board::cycle_clocks(pins);
-        self.advance_with(cycle, Some(pins));
-        if let Some(log) = self.bus_log.as_mut() {
-            log.push((self.mclk as u64) << 2 | 2);
+        self.mclk += Board::cycle_clocks(pins);
+        if self.mclk < self.wake && !self.tapped() {
+            return;
         }
-        if let Some(detail) = self.bus_detail.as_mut() {
-            detail.push((2, 0, 0, self.mclk));
-        }
+        self.idle_in_full(pins)
     }
 }

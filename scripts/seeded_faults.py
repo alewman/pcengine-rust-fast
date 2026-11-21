@@ -19,12 +19,13 @@ The reference's traces come from the cache a full gate run left (``--reference-c
 fault costs a build and the Rust side of the cases. A fault no check catches is reported as
 MISSED.
 
-    seeded_faults.py [--cache DIR] [--only NAME] [--jobs N] [--list]
+    seeded_faults.py [--cache DIR] [--only REGEX] [--jobs N] [--list] [--check]
 """
 
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -86,7 +87,7 @@ FAULTS = {
     ),
     "wait-not-held": (
         "board.rs",
-        "            self.hold(served - mclk);\n",
+        "            self.held += served - mclk;\n",
         "",
         "the CPU is not held while the board serves a VDC's access",
     ),
@@ -443,6 +444,109 @@ FAULTS = {
         "self.next_u32() & (u32::MAX >> (32 - k))",
         "a seeded power-on takes the low bits of each random word",
     ),
+    # the fork's own shortcuts (the base board has none of these lines)
+    "horizon-waits-for-the-underflow": (
+        "board.rs",
+        "if let Some(tick_at) = self.cpu_io.timer.next_tick() {",
+        "if let Some(tick_at) = self.cpu_io.timer.next_event() {",
+        "the event horizon stops for the timer's underflow only, so the count is behind the clock between",
+    ),
+    "horizon-sleeps-through-a-dma": (
+        "board.rs",
+        "            if vdc.dma.running {\n                return i64::MIN;\n            }\n",
+        "",
+        "the event horizon does not stop for a running VRAM DMA: its words move late",
+    ),
+    "access-keeps-the-old-horizon": (
+        "board.rs",
+        "        self.wake = i64::MIN;\n        self.events_at = i64::MIN;\n        if self.held != 0 {",
+        "        if self.held != 0 {",
+        "what an access schedules (a VRAM commit, the timer's start) is not in the event horizon",
+    ),
+    "next-event-forgets-the-commit": (
+        "vdc/chip.rs",
+        "            earlier(self.seq_next_event(), self.commit_event()),\n",
+        "            self.seq_next_event(),\n",
+        "a VDC's next event leaves out a waiting VRAM access's slot",
+    ),
+    "any-card-is-plain": (
+        "board.rs",
+        "            card.is::<RomCard>()\n",
+        "            true\n",
+        "a card that is not this crate's own (it may hold the CPU, raise IRQ2) has its accesses cut short too",
+    ),
+    "quiet-access-with-a-hold-waiting": (
+        "board.rs",
+        "if self.unsettled || (address >> PAGE_BITS) as usize >= HARDWARE_FIRST_PAGE {",
+        "if (address >> PAGE_BITS) as usize >= HARDWARE_FIRST_PAGE {",
+        "a work RAM or card access is cut short with a hold from outside waiting",
+    ),
+    "palette-write-waits-for-the-row-end": (
+        "video.rs",
+        "        let split = if used == 0 { &row[..0] } else { row };\n        if used == 0 {\n",
+        "        let split = &row[..0];\n        {\n",
+        "the capture's quick row is taken with palette writes inside the row: they show from the next row",
+    ),
+    "tile-line-mirrored": (
+        "vdc/background.rs",
+        "table[byte] |= 1 << (4 * x);",
+        "table[byte] |= 1 << (4 * (7 - x));",
+        "the bitplane table puts a tile line's pixels in the other order",
+    ),
+    "background-fine-scroll-dropped": (
+        "vdc/background.rs",
+        "let mut pixels = pixels >> (4 * skip);",
+        "let mut pixels = pixels;",
+        "the first tile of a background row is drawn from its left edge whatever BXR's low bits",
+    ),
+    "any-path-is-direct": (
+        "board.rs",
+        "self.direct_path = self.pixel_path.as_any_mut().is::<DirectPath>();",
+        "self.direct_path = true;",
+        "the capture reads the first VDC's row whatever pixel path is plugged in",
+    ),
+    "port-catch-up-keeps-the-old-horizon": (
+        "board.rs",
+        "        self.deliver_lines(pins, false);\n        self.look_ahead();\n",
+        "        self.deliver_lines(pins, false);\n        if self.mclk >= self.events_at {\n            self.look_ahead();\n        }\n",
+        "what a port device's `catch_up` does to a VDC is not in the event horizon",
+    ),
+    "quiet-idle-cycle-not-tapped": (
+        "board.rs",
+        "if self.mclk < self.wake && !self.tapped() {",
+        "if self.mclk < self.wake {",
+        "an idle cycle before the event horizon is left out of the bus log",
+    ),
+    "full-read-skips-the-events": (
+        "board.rs",
+        "        if self.mclk >= self.wake {\n            self.advance_events(Some(pins));\n        }\n        let address_in = address & ADDRESS_MASK;\n        let value = match",
+        "        let address_in = address & ADDRESS_MASK;\n        let value = match",
+        "a read cycle that reaches the event horizon does not run the events",
+    ),
+    "rom-lent-beside-a-port-device": (
+        "board.rs",
+        "if self.port.is_some() || !self.direct_path || self.rom_lent {",
+        "if !self.direct_path || self.rom_lent {",
+        "a RomCard's image is taken by the board although a port device could look at the card",
+    ),
+    "rom-not-given-back": (
+        "board.rs",
+        "        if self.rom_lent {\n            self.return_rom();\n        }\n",
+        "",
+        "a RomCard's image stays with the board when the host reaches the card",
+    ),
+    "lent-rom-bank-offsets": (
+        "cards.rs",
+        "*offset = (bank * BANK) as u32;",
+        "*offset = (bank * BANK / 2) as u32;",
+        "the board reads a lent image's banks from the wrong place",
+    ),
+    "hold-from-catch-up-waits": (
+        "board.rs",
+        "            if *held != 0 || vdcs.iter().any(|vdc| vdc.holding()) {\n                self.unsettled = true;\n            }\n",
+        "",
+        "a hold a port device leaves from `catch_up` is not applied by a work RAM or plain card access",
+    ),
 }
 
 LOCKSTEP = [
@@ -463,7 +567,17 @@ def main() -> int:
     parser.add_argument("--only")
     parser.add_argument("--jobs", type=int, default=12)
     parser.add_argument("--list", action="store_true")
+    parser.add_argument("--check", action="store_true", help="only check that every fault's text is there once")
     args = parser.parse_args()
+    if args.check:
+        bad = 0
+        for name, (file, old, _, _) in FAULTS.items():
+            count = (ROOT / "src" / file).read_text().count(old)
+            if count != 1:
+                print(f"{name}: the fault's text is in {file} {count} times, not once")
+                bad += 1
+        print(f"{len(FAULTS) - bad} of {len(FAULTS)} faults apply")
+        return 1 if bad else 0
     if args.list:
         for name, (file, _, _, what) in FAULTS.items():
             print(f"{name}\t{file}\t{what}")
@@ -482,32 +596,51 @@ def main() -> int:
     if clean.returncode:
         print(f"the unfaulted board fails {LOCKSTEP[0][0]}; fix that first:\n{clean.stdout[-800:]}")
         return 2
-    for name, (file, old, new, _) in FAULTS.items():
-        if args.only and name != args.only:
-            continue
-        ran += 1
+    cargo = ["nice", "cargo", "--quiet", "--manifest-path", str(tree / "Cargo.toml")]
+
+    def prepare_tree() -> None:
         for part in ("src", "tests"):
             if (tree / part).exists():
                 shutil.rmtree(tree / part)
-            # shutil.copy, not copytree's copy2: a restored file with its old time looks older than
-            # the last fault's build to cargo, which then keeps that fault (found by
-            # supergrafx-rust, fixed 2026-11-19)
+            # fresh times (shutil.copy, not copytree's copy2): a file restored after a fault keeps
+            # its old mtime under copy2, and cargo then keeps the faulted build of it
             shutil.copytree(ROOT / part, tree / part, copy_function=shutil.copy)
-        manifest = (ROOT / "Cargo.toml").read_text().replace(
-            'path = "../huc6280-rust"', f'path = "{(ROOT.parent / "huc6280-rust").as_posix()}"'
+        # a sibling dependency by relative path (while working) resolves from this checkout
+        manifest = re.sub(
+            r'path = "(\.\./[^"]+)"',
+            lambda m: f'path = "{(ROOT / m.group(1)).resolve().as_posix()}"',
+            (ROOT / "Cargo.toml").read_text(),
         )
+        # the same source built without the whole-program pass: a fault costs a third of the build
+        manifest = manifest.replace('lto = "fat"\ncodegen-units = 1\n', "")
         (tree / "Cargo.toml").write_text(manifest)
         shutil.copy(ROOT / "Cargo.lock", tree / "Cargo.lock")
         # src/lib.rs includes the README as a doctest: without it `cargo test` fails whatever the
         # fault, and every fault that reached the tests counted as caught (fixed 2026-11-19)
         shutil.copy(ROOT / "README.md", tree / "README.md")
+
+    # ... and the unfaulted tree must pass its own `cargo test`, or the tests stage "catches"
+    # every fault that reaches it (pcengine-rust 0.2.0's count was wrong that way).
+    tree.mkdir(parents=True, exist_ok=True)
+    prepare_tree()
+    clean_tests = subprocess.run(
+        [*cargo[:2], "test", "--release", *cargo[2:], "--target-dir", str(target)],
+        capture_output=True, text=True,
+    )  # fmt: skip
+    if clean_tests.returncode:
+        print(f"the unfaulted tree fails cargo test; fix that first:\n{clean_tests.stdout[-800:]}")
+        return 2
+    for name, (file, old, new, _) in FAULTS.items():
+        if args.only and not re.fullmatch(args.only, name):
+            continue
+        ran += 1
+        prepare_tree()
         source = tree / "src" / file
         text = (ROOT / "src" / file).read_text()
         if text.count(old) != 1:
             print(f"{name}: the fault's text is in {file} {text.count(old)} times, not once")
             return 2
         source.write_text(text.replace(old, new))
-        cargo = ["nice", "cargo", "--quiet", "--manifest-path", str(tree / "Cargo.toml")]
         build = subprocess.run(
             [*cargo[:2], "build", "--release", *cargo[2:], "--target-dir", str(target)],
             capture_output=True, text=True,
