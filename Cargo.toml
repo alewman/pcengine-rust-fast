@@ -21,7 +21,7 @@ name = "pcengine_rust"
 # (pushed 2026-11-20; by path from a sibling clone before that). To build against a local
 # checkout of the core instead, without editing this file:
 #   cargo build --config 'patch."https://github.com/alewman/huc6280-rust-fast".huc6280-rust-fast.path="../huc6280-rust-fast"'
-huc6280 = { package = "huc6280-rust-fast", git = "https://github.com/alewman/huc6280-rust-fast", rev = "73f08298fe2dad66973cfe75c6b19a3ea95579d5" }
+huc6280 = { package = "huc6280-rust-fast", git = "https://github.com/alewman/huc6280-rust-fast", rev = "fa8f7c331c98f825f2f56d3ef84f6c9face703c3" }  # fa8f7c3: its history reset (2026-11-21), 73f0829's core
 # Save states (src/state.rs) and the card's identity in them.
 serde = { version = "1", features = ["derive"] }
 bincode = "1.3"
