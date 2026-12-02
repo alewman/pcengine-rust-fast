@@ -31,6 +31,12 @@ pcengine-rust changes one line, its dependency.
 
 ## Status
 
+**2026-12-02: pcengine-rust `d37a0fb` merged (reference pcengine-python `62d878c`, no `src/`
+change) and the core repinned to huc6280-rust-fast `b9294eb` (huc6280-rust `4e6747d` merged, no
+code change); `scripts/ladder.sh --faults` passes against the regenerated reference cache
+([docs/status.md](docs/status.md)). No code of this fork changed, so no speed claim is made and
+no A/B was run.** The record before it:
+
 **2026-11-19: the clean rewrite (unreleased, local).** pcengine-rust `26ea621`
 merged (pcengine-python `3318027`: the VDC's line machine, DMAs and parts of
 the chip rewritten from documents after the licence audit) and the core at

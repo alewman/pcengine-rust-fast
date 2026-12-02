@@ -94,7 +94,7 @@ dependencies = [
 [[package]]
 name = "huc6280-rust-fast"
 version = "0.2.0"
-source = "git+https://github.com/alewman/huc6280-rust-fast?rev=fa8f7c331c98f825f2f56d3ef84f6c9face703c3#fa8f7c331c98f825f2f56d3ef84f6c9face703c3"
+source = "git+https://github.com/alewman/huc6280-rust-fast?rev=b9294eb8dcafb59b1d94571214588c8ee0bb88b8#b9294eb8dcafb59b1d94571214588c8ee0bb88b8"
 dependencies = [
  "serde",
  "serde_json",

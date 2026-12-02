@@ -5,7 +5,10 @@
 # with a PyPy venv (PyPy runs it several times faster than CPython). Its CPU core,
 # huc6280-python 6ce348e, and the core's frame, 6502-python 2146eba, come with it (each pinned
 # in the pyproject before it). After the history resets and rewrites of 2026-11-21 the same
-# code is pcengine-python 2a3768f, huc6280-python 03d1247 and 6502-python 58d6d32.
+# code is pcengine-python 2a3768f, huc6280-python 03d1247 and 6502-python 58d6d32. Since then
+# (2026-12-02) pcengine-python 62d878c: tool, test and document moves only (no src/ change);
+# it still pins huc6280-python 03d1247, whose core equals huc6280-python 684ec86's (one
+# docstring apart), the commit huc6280-rust now transcribes.
 # Usage: scripts/fetch_pcenginepython.sh [DEST] [SOURCE]
 #   SOURCE: a git URL or a local clone (default: GitHub); the commit is fetched
 #   from it, so a local clone that has the commit works too.
@@ -13,9 +16,11 @@
 #   install the core from instead of the pyproject's GitHub pin (its own dependency,
 #   6502-python, still comes by the core's pin).
 set -euo pipefail
-# 2a3768f: its history reset 647de63 (2026-11-21, 03ac699's board) plus the core's repin below.
-COMMIT=2a3768f02ca0f2d467a5e095844f0421a3903d0a
-# 03d1247: huc6280-python's history reset 5cff9e8 (6ce348e's core) with 6502-python repinned.
+# 62d878c: its history reset 647de63 (2026-11-21, 03ac699's board), the core's repin below, and
+# the GPL clean-out and author-respect passes (scripts, tests, docs; src/ unchanged).
+COMMIT=62d878c75921694bf79e01b889549fa9988c0cc9
+# 03d1247: huc6280-python's history reset 5cff9e8 (6ce348e's core) with 6502-python repinned;
+# the pin the reference's pyproject still names.
 CORE_COMMIT=03d1247660aeb50086240abd88ee2cb4b90f5d4e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DEST=${1:-"$ROOT/external/pcengine-python"}

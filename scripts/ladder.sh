@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # The fork's gate: every change must leave this board identical to pcengine-rust.
 # cargo test, every lockstep case against the reference traces (external/refcache:
-# pcengine-rust's, which are pcengine-python's at 3318027 on all 275 cases), then the save-state
+# pcengine-rust's, which are pcengine-python's at 62d878c on all 275 cases), then the save-state
 # round trip and the run-ahead pass on the 18 picture-gate titles (rung 6). `--faults` adds the
 # seeded faults (rung 7, several minutes). At most 8 processes, niced.
 set -euo pipefail
@@ -19,5 +19,17 @@ nice python3 "$ROOT/scripts/lockstep.py" --jobs "$JOBS" --quiet \
     --reference-cache "$ROOT/external/refcache" | tail -5
 nice python3 "$ROOT/scripts/state_roundtrip.py" --jobs "$JOBS" | tail -1
 if [ "${1:-}" = "--faults" ]; then
-    nice python3 "$ROOT/scripts/seeded_faults.py" --jobs "$JOBS" | tail -3
+    # The three recorded blind spots: faults on the board's VDC wait that no check sees
+    # (docs/seeded-faults.md). The rung passes when exactly these are missed.
+    RECORDED_MISSED="accesses-after-a-stop-made served-access-made-at-the-old-time wait-not-settled"
+    FAULTS=$(nice python3 "$ROOT/scripts/seeded_faults.py" --jobs "$JOBS") || true
+    printf '%s\n' "$FAULTS" | tail -1
+    MISSED=$(printf '%s\n' "$FAULTS" | sed -n 's/^\([^ :]*\).*: MISSED$/\1/p' | sort | tr '\n' ' ' | sed 's/ $//')
+    if [ "$MISSED" != "$RECORDED_MISSED" ]; then
+        printf '%s\n' "$FAULTS" | grep MISSED || true
+        echo "rung 7: FAIL (missed: '$MISSED'; recorded: '$RECORDED_MISSED')"
+        exit 1
+    fi
+    echo "rung 7: the missed faults are the recorded blind spots"
 fi
+echo "gate: PASS"

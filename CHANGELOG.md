@@ -5,6 +5,15 @@ Not on crates.io; pin a commit (README).
 
 ## Unreleased
 
+### Merged pcengine-rust `d37a0fb`; core huc6280-rust-fast repinned (2026-12-02)
+
+- The reference is pcengine-python `62d878c` (no `src/` change); the core is huc6280-rust-fast
+  `b9294eb` (huc6280-rust `4e6747d` merged, no code change). The reference cache is
+  pcengine-rust's, regenerated from `62d878c` and byte-identical to the old. No code of this fork
+  changed, so no speed claim and no A/B (docs/status.md). This fork keeps its own
+  `scripts/ladder.sh`; its seeded-faults step now passes when exactly the three recorded blind
+  spots are missed.
+
 ### Pinned by git revision (2026-11-20; merged pcengine-rust `64587ee`)
 
 - **huc6280-rust-fast is a git pin again** (`73f0829`, on GitHub since 2026-11-20), not a path to
