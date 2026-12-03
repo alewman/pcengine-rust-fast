@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: MIT -->
 # pcengine-rust-fast
 
+> **Lineage:** pcengine-python → pcengine-rust → **pcengine-rust-fast** (on huc6280-rust-fast) →
+> play-pce · fixes start in pcengine-python and flow down by merges ·
+> [family charter](https://github.com/alewman/emulator-lineage/blob/main/docs/charter.md)
+
 A speed fork of [pcengine-rust](https://github.com/alewman/pcengine-rust), the
 Rust **PC Engine / TurboGrafx-16** board (itself transcribed from, and proven
 equivalent to, [pcengine-python](https://github.com/alewman/pcengine-python)
