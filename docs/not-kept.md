@@ -31,6 +31,17 @@ below about 3% cannot be told from nothing here.
 - **One codegen unit without LTO**: the fat LTO build is x1.097 over it. What pays is inlining
   across the crate borders (the CPU core, the 65xx frame under it), not the unit count.
 
+- **`quiet_page` from a table by bank** (2026-12-03, on the wait skip `95ee40c`): the quiet
+  callbacks' page decision (the hardware-page test, the page table's lookup, the loan and plain
+  card flags) folded into one 256-entry table by 8 KiB bank, rebuilt by `decide`, leaving only the
+  `unsettled` test per access. The brief's "a `Bus::read` fast path for RAM/ROM pages" (the bus
+  read was a fifth of a wasm frame before the wait skip, a tenth after). `scripts/ab.sh`:
+  **x1.009, x1.025, x1.017** on the three layouts (titles x0.970 to x1.079), against an A/A of
+  x1.006 (titles x0.979 to x1.028): below the 3 % this measurement can tell, so not taken to
+  Chromium and not kept. The callbacks' quiet case was already short (README, "Kept"); what is
+  left of the bus read is the clock, the horizon test and the byte. Scratch tree
+  `/data/emu/scratch-pce-waitskip-2026-12-03/bt`, log `logs/ab-bt.log` there.
+
 ## Lost to the clean rewrite (2026-11-19)
 
 The fork's counterparts of the code pcengine-rust withdrew were moved aside unread before the merge
@@ -73,3 +84,15 @@ of its clean rewrite (docs/restart.md). Two of the fork's changes lived inside t
   share of a frame (README, "Where the time goes"). The brief says to report it, not to edit it.
   Done since in its own speed fork, huc6280-rust-fast, which this board now uses (x1.075 on the
   five titles, 2026-11-13; README, "Speed").
+- **Coarser catch-up of the CD unit, and a wait skip beside it** (2026-12-03, the brief's third
+  candidate). With a device on the port the board calls its `catch_up` at every CPU cycle
+  (socket 5's promise) and recomputes the horizon after it: in a Node profile of Ryuuko no Ken
+  (Super CD, Arcade Card) the board's `advance_events` and `horizon` are 22 % of a frame and the
+  device's own `soonest`, `catch_up` and SCSI stepping 10 %, against 13 ms a frame in Chromium.
+  Nothing exact can be done here alone: the device's timing is pcenginecd-rust's (a transcription
+  tier, not optimised), and the board cannot know when the device next has anything to do. What
+  would: a socket method, `PortDevice::next_due(&self) -> Option<i64>` (default "every cycle"),
+  added in pcengine-python and carried down, which pcenginecd's unit answers from the soonest of
+  its own events (its `soonest` exists). The board would then treat the device as one more event
+  in the horizon, and the CD would get the HuCard's quiet path and the wait skip. Recorded as a
+  proposal; it starts upstream.
