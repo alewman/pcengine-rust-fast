@@ -14,6 +14,7 @@ one fails:
     rung 3      lockstep: the picture and PSG titles
     rung 4      lockstep: the whole library
     rung 6      the save-state round trip and the run-ahead pass on the 18 titles
+    skip check  every case with the wait skip and without, whole state (scripts/skipcheck.py)
 
 The reference's traces come from the cache a full gate run left (``--reference-cache``), so a
 fault costs a build and the Rust side of the cases. A fault no check catches is reported as
@@ -547,6 +548,51 @@ FAULTS = {
         "",
         "a hold a port device leaves from `catch_up` is not applied by a work RAM or plain card access",
     ),
+    # waitskip.rs and its side of board.rs (the wait skip, 2026-12-03)
+    "skip-reads-not-checked": (
+        "waitskip.rs",
+        "kind != 0 || board.peek(address) == Some(value)",
+        "kind != 0 || board.peek(address).is_some()",
+        "a learned iteration is skipped without checking its reads still return what they did",
+    ),
+    "skip-reaches-the-horizon": (
+        "waitskip.rs",
+        "let room = board.wake - 1 - board.mclk;",
+        "let room = board.wake - board.mclk;",
+        "the last skipped iteration may end on the horizon itself, where an event is due",
+    ),
+    "skip-one-iteration-too-many": (
+        "waitskip.rs",
+        "board.replay(&template, count);",
+        "board.replay(&template, count + 1);",
+        "one iteration more than fits before the horizon",
+    ),
+    "skip-learns-writes": (
+        "waitskip.rs",
+        "                2 => true,\n                _ => false,",
+        "                _ => true,",
+        "an iteration with a write in it is learned and skipped (its writes are not made again)",
+    ),
+    # Not seeded, being equivalent (each guard has a second one the fault leaves in place):
+    # `vouched` accepting every page (`peek` gives no value for an unvouched one, so the skip is
+    # refused there), no test of the port device (`wake` is "every cycle" with one, so no
+    # iteration fits before it) and no test of `unsettled` (a hold is refused by `held == 0`, and
+    # the lines a host left are delivered by the `advance_events` that set `due`). And the last
+    # opcode's test (`board.opcode == template.last_opcode`) guards state nothing reads: the next
+    # fetch's callback overwrites `opcode` on the quiet path before anything can see it. All four
+    # were run on 2026-12-03 and missed, as expected; the guards stay, as belt and braces.
+    "skip-taps-not-replayed": (
+        "board.rs",
+        "        if self.tapped() {\n            for _ in 0..count {",
+        "        if false {\n            for _ in 0..count {",
+        "the skipped iterations' bus cycles are not given to the taps",
+    ),
+    "skip-state-not-compared": (
+        "waitskip.rs",
+        "                if self.cpu.bus.ws.template.as_ref().unwrap().state == state {",
+        "                if self.cpu.bus.ws.template.as_ref().unwrap().head_pc == state.pc {",
+        "a template is used at its head whatever the registers and flags are",
+    ),
 }
 
 LOCKSTEP = [
@@ -695,6 +741,15 @@ def main() -> int:
             if states.returncode:
                 first = next((line.split(":")[0] for line in states.stdout.splitlines() if "FAIL" in line), "?")
                 caught = f"rung 6: {first}"
+        if caught is None:
+            # the wait skip's whole-state check, with the skip and without (scripts/skipcheck.py)
+            skip = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "skipcheck.py"), "--binary",
+                 str(binaries / "pce-skipcheck"), "--jobs", str(args.jobs)],
+                capture_output=True, text=True,
+            )  # fmt: skip
+            if skip.returncode:
+                caught = f"skip check: {skip.stdout.splitlines()[0].split(':')[0] if skip.stdout else '?'}"
         print(f"{name}: {'caught by ' + caught if caught else 'MISSED'}", flush=True)
         missed += caught is None
     print(f"{ran - missed} caught, {missed} missed")

@@ -53,6 +53,7 @@ pub mod trace;
 pub mod vce;
 pub mod vdc;
 pub mod video;
+pub mod waitskip;
 
 pub use huc6280;
 

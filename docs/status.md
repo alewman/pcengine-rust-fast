@@ -6,7 +6,69 @@ The gate is `scripts/ladder.sh` (this fork's): `cargo test --release`, every cas
 save-state round trip and run-ahead pass on the 18 picture-gate titles, and with `--faults` the
 seeded faults, which pass when exactly the three recorded blind spots are missed (that check was
 added 2026-12-02; before, the step printed its count and failed the script's exit status on any
-miss). The README's "Status" and "Speed" have the rest.
+miss). Since 2026-12-03 it also runs the wait skip's whole-state check (`scripts/skipcheck.py`).
+The README's "Status" and "Speed" have the rest.
+
+## 2026-12-03: the wait skip (docs/wait-skip.md)
+
+Scratch trees, tools and logs: `/data/emu/scratch-pce-waitskip-2026-12-03/` (outside every
+repository). Machine shared: load 28 to 55 from other agents' work (the SNES sweep among them)
+and this task's own gates; CPU 20 never used.
+
+`LIB=<the 179-image library> JOBS=8 nice taskset -c 0-19,21-26,28-31 scripts/ladder.sh --faults`,
+log `logs/ladder-ws-final.log`:
+
+| Step | Result |
+| --- | --- |
+| `cargo test --release` | 71 tests pass (`tests/waitskip.rs`'s two new) |
+| Lockstep, the skip on and its cycles replayed into the taps | 275 of 275 identical |
+| Save states | 18 of 18 |
+| Whole-state check, skip on against off, every frame (new) | 275 of 275 identical, 191 of them skipped |
+| Seeded faults | 86 caught, 3 missed (the recorded blind spots); the six new ones all caught, four more equivalent and not seeded (docs/seeded-faults.md) |
+
+`cargo fmt --check` and clippy `-D warnings` (rustc 1.93.1) clean. The add-ons on this board
+(scratch copies with the dependency line pointed here, nothing else changed): supergrafx-rust
+lockstep 22 of 22 and save states 8 of 8; pcenginecd-rust rungs 2-4 50 of 50, the six discs 6 of
+6, save states 5 of 5 (no skip with a port device; the run proves the hook is inert there).
+
+**Native A/B** (`ROUNDS=8 CPU=29 scripts/ab.sh` against `8e28b37`, the checksums equal on both
+sides; log `logs/ab-ws.log`):
+
+| Title | default | nf5 | nf6 |
+| --- | ---: | ---: | ---: |
+| Blazing Lazers | x1.352 | x1.375 | x1.429 |
+| Bonk's Adventure | x1.720 | x1.583 | x1.726 |
+| R-Type | x1.448 | x1.479 | x1.466 |
+| After Burner II | x1.089 | x1.089 | x1.106 |
+| Street Fighter II' | x1.166 | x1.318 | x1.233 |
+| all five | **x1.337** | **x1.358** | **x1.376** |
+
+**Chromium** (headless shell 1194, play-pce `be3c6b3`'s `scripts/build-wasm.sh` with `BOARD` the
+tree before and after; scratch `tools/bench-chromium.mjs`: each package in a fresh Chromium
+pinned to CPU 27, the four media one after another in fresh workers, the package order rotated
+each round, 6 rounds; `play-A2` a byte-identical copy of `play-A`, the A/A; the pictures and
+sound hashed and equal across all three; log `logs/chromium-ws2.log`). Milliseconds a frame,
+best of 6; bracket: lowest and highest per-round ratio against `play-A`:
+
+| Medium (frames from power-on) | before | A/A | after | |
+| --- | ---: | ---: | ---: | --- |
+| R-Type, HuCard (900) | 2.312 | x1.014 [0.84, 1.05] | 1.633 | **x1.416** [1.09, 1.61] |
+| Blazing Lazers, HuCard (900) | 2.156 | x0.954 [0.88, 1.03] | 1.639 | **x1.315** [1.16, 1.75] |
+| Daimakaimura, SuperGrafx (1200) | 3.253 | x0.997 [0.21, 1.08] | 2.449 | **x1.328** [0.79, 2.83] |
+| Ryuuko no Ken, Super CD + Arcade Card (1500) | 12.992 | x1.031 [0.89, 1.08] | 12.392 | x1.048 [0.96, 1.22]: level (no skip) |
+
+Daimakaimura's runs are bimodal in every package (about 3.3 or about 16 ms a frame, whichever
+build: OBSERVED, cause not found; HYPOTHESIS: V8's tier-up of a hot function sometimes not taken
+on one pinned core); the best rounds compare like for like. A first 4-round run gave R-Type x1.33,
+Blazing Lazers x1.33, Daimakaimura x1.43 (`logs/chromium-ws1.log`; its disc column read the disc
+over HTTP and is void).
+
+**The CD case** stays at about 13 ms a frame in Chromium here (0.9 times real time under Node with
+the machine loaded): where it goes (Node profile, named wasm): the board's `advance_events` 12 %,
+`horizon` 10 %, the bus read 9 %, the device's `soonest`, `catch_up` and SCSI 10 %, and play-pce's
+rewind snapshots (`CdUnit::save_state`, serialisation, deflate; play-pce `src/lib.rs`
+`rewind.push`) about 17 %. The per-cycle
+part is the port device's promise of a `catch_up` every cycle (docs/wait-skip.md, "Not built").
 
 ## 2026-12-02: pcengine-rust `d37a0fb` merged; core huc6280-rust-fast `b9294eb`
 

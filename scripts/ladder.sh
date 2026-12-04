@@ -3,7 +3,8 @@
 # The fork's gate: every change must leave this board identical to pcengine-rust.
 # cargo test, every lockstep case against the reference traces (external/refcache:
 # pcengine-rust's, which are pcengine-python's at 62d878c on all 275 cases), then the save-state
-# round trip and the run-ahead pass on the 18 picture-gate titles (rung 6). `--faults` adds the
+# round trip and the run-ahead pass on the 18 picture-gate titles (rung 6), then the wait skip's
+# whole-state check on every case (scripts/skipcheck.py, 2026-12-03). `--faults` adds the
 # seeded faults (rung 7, several minutes). At most 8 processes, niced.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -18,6 +19,8 @@ echo "cargo test: $(printf '%s\n' "$TESTS" | grep -o '[0-9]* passed' | awk '{ n 
 nice python3 "$ROOT/scripts/lockstep.py" --jobs "$JOBS" --quiet \
     --reference-cache "$ROOT/external/refcache" | tail -5
 nice python3 "$ROOT/scripts/state_roundtrip.py" --jobs "$JOBS" | tail -1
+# The wait skip's whole-state check: every case with the skip and without (docs/wait-skip.md).
+nice python3 "$ROOT/scripts/skipcheck.py" --jobs "$JOBS" | tail -3
 if [ "${1:-}" = "--faults" ]; then
     # The three recorded blind spots: faults on the board's VDC wait that no check sees
     # (docs/seeded-faults.md). The rung passes when exactly these are missed.

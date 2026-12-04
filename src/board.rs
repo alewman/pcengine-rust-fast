@@ -60,6 +60,7 @@ use crate::sockets::{
 use crate::vce::Vce;
 use crate::vdc::Vdc;
 use crate::video::{Capture, Timeline};
+use crate::waitskip::{Template, WaitSkip};
 
 /// The reference's `Board(...)` arguments, with its defaults.
 pub struct BoardOptions {
@@ -167,6 +168,9 @@ pub struct Board {
     pub(crate) rom: Vec<u8>,
     pub(crate) rom_offsets: [u32; 128],
     pub(crate) rom_lent: bool,
+    /// The fork's wait skip (waitskip.rs): the loop learned, and whether an event has passed
+    /// since `run_frame` last looked.
+    pub(crate) ws: WaitSkip,
 }
 
 impl Board {
@@ -250,6 +254,7 @@ impl Board {
             rom: Vec::new(),
             rom_offsets: [0; 128],
             rom_lent: false,
+            ws: WaitSkip::default(),
         };
         board.touch();
         let divider = board.vce.dot_divider();
@@ -745,6 +750,71 @@ impl Board {
         }
         self.deliver_lines(pins, false);
         self.look_ahead();
+        self.ws.due = true;
+    }
+
+    // -- the wait skip's side of the board (waitskip.rs) -------------------------------------------
+
+    /// Turn the wait skip on or off (on by default). Off, `run_frame` never skips.
+    pub fn set_wait_skip(&mut self, on: bool) {
+        self.ws.enabled = on;
+        self.ws.template = None;
+    }
+
+    /// The wait skip's counts: skips made, iterations skipped, searches for a loop.
+    pub fn wait_skip_counts(&self) -> (u64, u64, u64) {
+        (self.ws.skips, self.ws.iterations, self.ws.searches)
+    }
+
+    /// A skip may be made now: nothing left to settle, no device on the port (it is promised a
+    /// `catch_up` every cycle), the horizon known and ahead.
+    #[inline]
+    pub(crate) fn wait_skip_possible(&self) -> bool {
+        self.ws.enabled
+            && self.port.is_none()
+            && !self.unsettled
+            && !self.stale
+            && self.held == 0
+            && self.wake > self.mclk
+    }
+
+    /// The reads the board vouches for: work RAM and this crate's own cards, which only the CPU
+    /// changes, and only by a write, and whose reads change nothing (`quiet_page`).
+    pub(crate) fn vouched(&self, address: u32) -> bool {
+        !matches!(self.quiet_page(address & ADDRESS_MASK), Quiet::No)
+    }
+
+    /// What a vouched read returns now, without making it; `None` for any other page.
+    pub(crate) fn peek(&mut self, address: u32) -> Option<u8> {
+        let address_in = address & ADDRESS_MASK;
+        match self.quiet_page(address_in) {
+            Quiet::Ram => Some(self.ram.read(address_in)),
+            Quiet::Rom => Some(self.rom_read(address_in)),
+            Quiet::Card => {
+                let mclk = self.mclk;
+                let (card, mut pins) = self.card_pins();
+                card.map(|card| card.read(address_in, mclk, &mut pins))
+            }
+            Quiet::No => None,
+        }
+    }
+
+    /// `count` iterations of `template` from the clock now: each of its cycles would take the
+    /// quiet path (it ends before `wake`, its page is vouched for, it reads), which moves the
+    /// clock, sets `opcode` (already the iteration's last) and feeds the taps.
+    pub(crate) fn replay(&mut self, template: &Template<huc6280::CpuState>, count: i64) {
+        if self.tapped() {
+            for _ in 0..count {
+                let head = self.mclk;
+                for &(kind, address, value, offset) in template.cycles.iter() {
+                    self.mclk = head + offset;
+                    self.tap(kind, address, value);
+                }
+                self.mclk = head + template.clocks;
+            }
+        } else {
+            self.mclk += count * template.clocks;
+        }
     }
 
     fn run_to(&mut self, target: i64) {

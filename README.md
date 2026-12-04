@@ -35,6 +35,17 @@ pcengine-rust changes one line, its dependency.
 
 ## Status
 
+**2026-12-03: the wait skip (local, unreleased).** `run_frame` moves the CPU through a waiting
+loop (the games' `LDA flag; BEQ` for their VBlank handler) in closed form up to the event
+horizon, every bus cycle and every state the same as stepping it
+([docs/wait-skip.md](docs/wait-skip.md)). **x1.337, x1.358 and x1.376** over the build before it
+on the three code layouts (every title up on every layout, x1.09 to x1.73); **in headless
+Chromium through play-pce, R-Type x1.42, Blazing Lazers x1.32, Daimakaimura (SuperGrafx) x1.33**,
+a CD game level (a port device: no skip). Gate: 71 tests, 275 of 275 lockstep (the skip's cycles
+replayed into the taps), 18 of 18 save states, the new whole-state check 275 of 275 (191 cases
+skip), seeded faults 86 caught and the three recorded blind spots missed; supergrafx-rust 22 of
+22 and pcenginecd-rust 50 + 6 of 56 on this board ([docs/status.md](docs/status.md)).
+
 **2026-12-02: pcengine-rust `d37a0fb` merged (reference pcengine-python `62d878c`, no `src/`
 change) and the core repinned to huc6280-rust-fast `b9294eb` (huc6280-rust `4e6747d` merged, no
 code change); `scripts/ladder.sh --faults` passes against the regenerated reference cache
@@ -139,9 +150,15 @@ are the guide.
 
 Nothing, if it uses `System` (`board_mut()`, `step()`, `run_frame()`,
 `run_until()`) and `BoardOptions`, as the add-on crates and the pages do. The
-fork adds two public functions and changes none: `Board::touch` and
+fork adds public functions and changes none: `Board::touch` and
 `vdc::background::row_into` (`vdc::sprites::scan_into`, a third until
-2026-11-19, is gone: docs/not-kept.md).
+2026-11-19, is gone: docs/not-kept.md); since 2026-12-03 `Board::set_wait_skip`,
+`Board::wait_skip_counts` and the module `waitskip` (its `Recogniser` is board-independent).
+
+- **The wait skip** (on by default) is made only inside `System::run_frame`:
+  `step` and `run_until` never skip, the taps see every skipped cycle, and a
+  board with a device on the expansion port never skips. `set_wait_skip(false)`
+  turns it off (the skip check and the A/B use that).
 
 - **`Board::touch()`** tells the board it was reached from outside a bus
   access, so it forgets the event horizon and decides its shortcuts again.
@@ -281,6 +298,7 @@ measured directly.
 | **Work RAM and plain-card accesses stay quiet beside a port device**, unless its `catch_up` left a hold | x1.231 with a port device |
 | **Fat LTO, one codegen unit** for the crate's own binaries: the CPU core and the 65xx frame under it are other crates | x1.078 |
 | **The CPU core: huc6280-rust-fast** in place of huc6280-rust (2026-11-13) | x1.075 |
+| **The wait skip** (2026-12-03): a waiting loop of reads from work RAM and the card, learned from two identical iterations, moved through in closed form up to the event horizon, its reads re-checked at every skip ([docs/wait-skip.md](docs/wait-skip.md)) | x1.337, x1.358, x1.376 (three layouts); Chromium x1.32 to x1.42 |
 
 The fat-LTO row is the tree of that day built without LTO against itself
 built with it; the fork point gains only x1.029 from the same two lines (its
@@ -395,6 +413,7 @@ inlined frames included, by crate and file, by function and by line.
 
 ```text
 scripts/ladder.sh [--faults]            # the gate: cargo test, 275 lockstep cases from the cache, the save states
+scripts/skipcheck.py [--only REGEX]     # every case with the wait skip and without, whole state (in the gate)
 scripts/ab.py BIN_A BIN_B [--frames N] [--extra ARGS]    # A/B two builds of pce-bench; --fps BIN for one
 cargo run --release --features profile --bin pce-profile -- IMAGE --frames 600 && scripts/profile.py
 scripts/wasm-bench.sh [--base DIR]      # the five titles under Node, the PSG level table against native

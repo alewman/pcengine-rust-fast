@@ -5,6 +5,16 @@ Not on crates.io; pin a commit (README).
 
 ## Unreleased
 
+### The wait skip (2026-12-03)
+
+- `System::run_frame` moves the CPU through a waiting loop (reads of work RAM and this crate's
+  cards only, learned from two identical iterations) in closed form up to the event horizon,
+  every bus cycle and every state the same (`src/waitskip.rs`, docs/wait-skip.md). x1.34 to
+  x1.38 natively on three layouts, x1.32 to x1.42 in Chromium on HuCards and the SuperGrafx;
+  none with a port device (CD). Added: `Board::set_wait_skip`, `Board::wait_skip_counts`, the
+  module `waitskip`, the binary `pce-skipcheck` and `scripts/skipcheck.py` (a gate step), six
+  seeded faults.
+
 ### Merged pcengine-rust `d37a0fb`; core huc6280-rust-fast repinned (2026-12-02)
 
 - The reference is pcengine-python `62d878c` (no `src/` change); the core is huc6280-rust-fast

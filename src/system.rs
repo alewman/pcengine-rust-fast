@@ -59,6 +59,10 @@ impl System {
         let start = self.frame();
         while self.frame() == start {
             self.cpu.step();
+            // the fork: after an event, a waiting loop may be moved through (waitskip.rs)
+            if self.cpu.bus.ws.due {
+                self.wait_skip(start);
+            }
         }
     }
 

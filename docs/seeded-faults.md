@@ -220,3 +220,29 @@ test program now runs at high CPU speed. The faults are built without LTO (the s
 | `rom-not-given-back` | `board.rs` | a RomCard's image stays with the board when the host reaches the card | `cargo test` (`a_rom_card_has_its_image_whenever_the_host_looks`) |
 | `lent-rom-bank-offsets` | `cards.rs` | the board reads a lent image's banks from the wrong place | rung 2 (`covell`) |
 | `hold-from-catch-up-waits` | `board.rs` | a hold a port device leaves from `catch_up` is not applied by a work RAM or plain card access | `cargo test` (`a_hold_from_a_port_devices_catch_up_stretches_that_ram_access`) |
+
+## The wait skip (2026-12-03)
+
+Faults on `src/waitskip.rs` and its side of `board.rs` (docs/wait-skip.md), run with
+`scripts/seeded_faults.py --only 'skip-.*'`, whose checks now end with the wait skip's
+whole-state check (`scripts/skipcheck.py`, every case with the skip and without). Log:
+`/data/emu/scratch-pce-waitskip-2026-12-03/logs/faults-skip-1.log` (outside the repository).
+
+| Fault | File | What it changes | Caught by |
+| --- | --- | --- | --- |
+| `skip-reads-not-checked` | `waitskip.rs` | a learned iteration is skipped without checking its reads still return what they did | rung 5 (`sock-multitap-bomberman94`) |
+| `skip-reaches-the-horizon` | `waitskip.rs` | the last skipped iteration may end on the horizon itself, where an event is due | rung 4, smoke (`lib-Battle Royale (USA)`) |
+| `skip-one-iteration-too-many` | `waitskip.rs` | one iteration more than fits before the horizon | rung 2 (`covell`) |
+| `skip-learns-writes` | `waitskip.rs` | an iteration with a write in it is learned and skipped | `cargo test` (`the_recogniser_takes_two_identical_iterations_of_reads_only`) |
+| `skip-taps-not-replayed` | `board.rs` | the skipped iterations' bus cycles are not given to the taps | rung 2 (`covell`) |
+| `skip-state-not-compared` | `waitskip.rs` | a template is used at its head whatever the registers and flags are | rung 2 (`covell`) |
+
+**6 caught of 6.** Four more were run and missed, and are not seeded, being equivalent: each
+removes one of two guards on the same condition, or guards state nothing reads.
+`skip-vouches-for-every-page` (`peek` gives no value for an unvouched page, so the skip is still
+refused), `skip-beside-a-port-device` (`wake` is "every cycle" with a port device, so no iteration
+fits before it), `skip-while-unsettled` (a hold is refused by `held == 0`; the lines a host left
+are delivered by the `advance_events` that set `due`) and `skip-after-another-instruction` (the
+board's and the CPU's last opcode after an `RTI` into the head differ from the unskipped run's
+only until the next fetch's callback overwrites them on the quiet path, where nothing reads them).
+The guards stay. So the fork's total is 89: 86 caught, the three recorded blind spots missed.
