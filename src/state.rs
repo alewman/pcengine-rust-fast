@@ -277,10 +277,15 @@ fn apply(system: &mut System, body: Body) -> Result<(), String> {
     let rgb_table = std::mem::take(&mut board.vce.rgb_table);
     board.vce = body.vce.into_owned();
     board.vce.rgb_table = rgb_table;
-    let wiring: Vec<bool> = board.vdcs.iter().map(|vdc| vdc.serve).collect();
+    let wiring: Vec<Vdc> = std::mem::take(&mut board.vdcs);
     board.vdcs = body.vdcs.into_owned();
-    for (vdc, serve) in board.vdcs.iter_mut().zip(wiring) {
-        vdc.serve = serve; // wiring, not state
+    for (vdc, built) in board.vdcs.iter_mut().zip(wiring) {
+        // wiring and the board's options: configuration, not state (the core keeps them out)
+        vdc.serve = built.serve;
+        vdc.line_clocks = built.line_clocks;
+        vdc.hsync_clocks = built.hsync_clocks;
+        vdc.port_width = built.port_width;
+        vdc.raw_pixels = built.raw_pixels;
     }
     let mut psg = body.psg.into_owned();
     psg.keep_configuration(&board.psg);

@@ -51,10 +51,12 @@ pub mod state;
 pub mod system;
 pub mod trace;
 pub mod vce;
-pub mod vdc;
 pub mod video;
 pub mod waitskip;
 
+/// The HuC6270 VDC, its own core since 2026-12-07 (huc6270-rust-fast, the fork of huc6270-rust
+/// that carries the VDC changes this fork had kept), under the name the board always used.
+pub use huc6270 as vdc;
 pub use huc6280;
 
 /// The README's example compiles and runs as a doctest.

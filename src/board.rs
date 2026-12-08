@@ -58,7 +58,7 @@ use crate::sockets::{
     PortDevice, ResetKind, VdcAccess, VideoTiming,
 };
 use crate::vce::Vce;
-use crate::vdc::Vdc;
+use crate::vdc::{Vdc, VdcOptions};
 use crate::video::{Capture, Timeline};
 use crate::waitskip::{Template, WaitSkip};
 
@@ -181,7 +181,16 @@ impl Board {
         let vce = Vce::new(rng.as_mut());
         let vdcs: Vec<Vdc> = (0..machine.vdc_count)
             .map(|_| {
-                let mut vdc = Vdc::new(rng.as_mut(), options.vblank_dots, options.dma_resumes);
+                let power_on = rng.as_mut().map(|rng| rng as &mut dyn huc6270::RandomBits);
+                // the VCE's line (machine.rs): the core's defaults are the same values; passed so
+                // the board, not the core, states its sync generator (the reference's arguments)
+                let geometry = VdcOptions {
+                    line_clocks: LINE_CLOCKS,
+                    hsync_clocks: HSYNC_CLOCKS,
+                    ..VdcOptions::default()
+                };
+                let mut vdc =
+                    Vdc::with_options(power_on, options.vblank_dots, options.dma_resumes, geometry);
                 vdc.serve = true; // the reference's `serve=self._serve_vram`
                 vdc
             })

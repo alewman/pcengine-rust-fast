@@ -16,6 +16,11 @@ one fails:
     rung 6      the save-state round trip and the run-ahead pass on the 18 titles
     skip check  every case with the wait skip and without, whole state (scripts/skipcheck.py)
 
+The VDC is its own crate since 2026-12-07 (huc6270-rust-fast, pinned in Cargo.toml). Its
+faults (the files named ``vdc/...``) are made in a copy of the core at the pinned revision from
+the sibling clone ``../huc6270-rust-fast`` (``git archive``), which the faulted board is built
+against by path; every other fault builds against the same unfaulted copy.
+
 The reference's traces come from the cache a full gate run left (``--reference-cache``), so a
 fault costs a build and the Rust side of the cases. A fault no check catches is reported as
 MISSED.
@@ -26,8 +31,11 @@ MISSED.
 from __future__ import annotations
 
 import argparse
+import io
+import os
 import re
 import shutil
+import tarfile
 import subprocess
 import sys
 from pathlib import Path
@@ -293,8 +301,8 @@ FAULTS = {
     ),
     "sat-transfer-two-lines": (
         "vdc/dma.rs",
-        "pub const SAT_CLOCKS: i64 = 3 * LINE_CLOCKS;",
-        "pub const SAT_CLOCKS: i64 = 2 * LINE_CLOCKS;",
+        "pub const SAT_LINES: i64 = 3;",
+        "pub const SAT_LINES: i64 = 2;",
         "the SAT transfer is busy two lines, not pcetech's three",
     ),
     "dma-cancelled-by-the-display": (
@@ -606,6 +614,33 @@ LOCKSTEP_LATE = [
 ]
 
 
+CORE_DEPENDENCY = re.compile(r'^huc6270 = \{[^\n]*\}[^\n]*$', re.M)
+
+
+def stage_core(work: Path) -> Path:
+    """The pinned revision of huc6270-rust-fast, from the sibling clone, as an unfaulted copy in
+    `work` (written anew, fresh timestamps, for every fault)."""
+    line = CORE_DEPENDENCY.search((ROOT / "Cargo.toml").read_text()).group(0)
+    rev = re.search(r'rev = "([0-9a-f]+)"', line)
+    sibling = ROOT.parent / "huc6270-rust-fast"
+    core = work / "core"
+    if core.exists():
+        shutil.rmtree(core)
+    core.mkdir(parents=True)
+    if rev:
+        archive = subprocess.run(["git", "-C", str(sibling), "archive", rev.group(1)],
+                                 capture_output=True, check=True).stdout
+        tarfile.open(fileobj=io.BytesIO(archive)).extractall(core, filter="data")
+        # fresh times: git archive gives the commit's time, older than the last fault's build, and
+        # cargo would keep that faulted build of the core (the 2026-11-13 lesson, again)
+        for path in core.rglob("*"):
+            os.utime(path)
+    else:  # a path dependency: the checkout as it is
+        shutil.copytree(sibling / "src", core / "src")
+        shutil.copy(sibling / "Cargo.toml", core / "Cargo.toml")
+    return core
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--cache", type=Path, default=ROOT / "external" / "refcache")
@@ -618,7 +653,9 @@ def main() -> int:
     if args.check:
         bad = 0
         for name, (file, old, _, _) in FAULTS.items():
-            count = (ROOT / "src" / file).read_text().count(old)
+            where = (ROOT.parent / "huc6270-rust-fast" / "src" / file.removeprefix("vdc/")
+                     if file.startswith("vdc/") else ROOT / "src" / file)  # fmt: skip
+            count = where.read_text().count(old)
             if count != 1:
                 print(f"{name}: the fault's text is in {file} {count} times, not once")
                 bad += 1
@@ -659,6 +696,10 @@ def main() -> int:
         )
         # the same source built without the whole-program pass: a fault costs a third of the build
         manifest = manifest.replace('lto = "fat"\ncodegen-units = 1\n', "")
+        core = stage_core(args.work)
+        manifest = CORE_DEPENDENCY.sub(
+            f'huc6270 = {{ package = "huc6270-rust-fast", path = "{core.as_posix()}" }}', manifest
+        )
         (tree / "Cargo.toml").write_text(manifest)
         shutil.copy(ROOT / "Cargo.lock", tree / "Cargo.lock")
         # src/lib.rs includes the README as a doctest: without it `cargo test` fails whatever the
@@ -681,8 +722,11 @@ def main() -> int:
             continue
         ran += 1
         prepare_tree()
-        source = tree / "src" / file
-        text = (ROOT / "src" / file).read_text()
+        if file.startswith("vdc/"):
+            source = args.work / "core" / "src" / file.removeprefix("vdc/")
+        else:
+            source = tree / "src" / file
+        text = source.read_text()
         if text.count(old) != 1:
             print(f"{name}: the fault's text is in {file} {text.count(old)} times, not once")
             return 2

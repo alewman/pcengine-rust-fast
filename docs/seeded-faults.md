@@ -1,6 +1,12 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Seeded faults (rung 7)
 
+**Since 2026-12-07 the files named `vdc/...` below are the crate huc6270-rust-fast** (the VDC moved out
+of this repository with its history). `scripts/seeded_faults.py` makes those faults in a copy of
+the core at the pinned revision (`git archive` of the sibling clone `../huc6270-rust-fast`) and builds the
+faulted board against it by path; the other faults build against the same unfaulted copy. The
+core's own gate seeds its own faults as well.
+
 **Rerun 2026-11-19 after merging pcengine-rust `37f17ba`** (the early display start crop, against
 pcengine-python `03ac699`'s cache, rebuilt here): **80 caught, 3 missed**, the same count as the
 run below. Log: `external/gate-2026-11-19-03ac699.log` (not committed; the ladder keeps only the

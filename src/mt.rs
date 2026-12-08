@@ -15,6 +15,13 @@ pub struct PythonRandom {
     index: usize,
 }
 
+/// The VDC core's power-on randomness (the reference passes its `random.Random`).
+impl huc6270::RandomBits for PythonRandom {
+    fn getrandbits(&mut self, k: u32) -> u32 {
+        PythonRandom::getrandbits(self, k)
+    }
+}
+
 impl PythonRandom {
     /// `random.Random(seed)`: the seed's absolute value, split into 32-bit words from the
     /// least significant, is the key of `init_by_array`.

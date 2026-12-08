@@ -22,6 +22,11 @@ name = "pcengine_rust"
 # checkout of the core instead, without editing this file:
 #   cargo build --config 'patch."https://github.com/alewman/huc6280-rust-fast".huc6280-rust-fast.path="../huc6280-rust-fast"'
 huc6280 = { package = "huc6280-rust-fast", git = "https://github.com/alewman/huc6280-rust-fast", rev = "b9294eb8dcafb59b1d94571214588c8ee0bb88b8" }  # b9294eb: its history reset (2026-11-21, 73f0829's core) with huc6280-rust 4e6747d merged (2026-12-02; no code change)
+# The VDC: huc6270-rust-fast (crate huc6270), the fork of huc6270-rust carrying the VDC changes
+# this fork kept in its own src/vdc/ until 2026-12-07, when the HuC6270 became its own core. By
+# git revision on GitHub; until it is pushed, cargo fetches it from the sibling clone with
+# ../pcengine-rust/scratch/local-github.env sourced (the pin as written).
+huc6270 = { package = "huc6270-rust-fast", git = "https://github.com/alewman/huc6270-rust-fast", rev = "4d27218acd997bd3f05c3a08f5b0eb479153f381" }  # 4d27218: the fork of huc6270-rust c9370fc
 # Save states (src/state.rs) and the card's identity in them.
 serde = { version = "1", features = ["derive"] }
 bincode = "1.3"

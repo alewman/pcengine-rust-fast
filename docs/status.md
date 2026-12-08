@@ -9,6 +9,34 @@ added 2026-12-02; before, the step printed its count and failed the script's exi
 miss). Since 2026-12-03 it also runs the wait skip's whole-state check (`scripts/skipcheck.py`).
 The README's "Status" and "Speed" have the rest.
 
+## 2026-12-07: the VDC in its own crate, huc6270-rust-fast `4d27218`
+
+The HuC6270 left the boards for its own core (Aubrey 2026-12-07: "extract the HuC6270";
+huc6270-python, huc6270-rust). This fork's `src/vdc/` (pcengine-rust's plus three kept changes:
+`row_into`, `earlier`, `drawn_row`) became huc6270-rust-fast, a fork of huc6270-rust carrying
+those changes (its own ladder: 80 lockstep cases against huc6270-python, 38 faults caught). Here
+the edits mirror pcengine-rust `2dc5e94`: the crate pinned by git revision (cargo takes it from
+the sibling clone with `../pcengine-rust/scratch/local-github.env` until it is on GitHub),
+re-exported as `pcengine_rust::vdc`, the VCE's line geometry passed, `RandomBits` for
+`PythonRandom`, the board's VDC options kept across a load; the VDC's seeded faults made in a
+staged copy of the pinned crate (with fresh file times). The reference and its cache are as
+before.
+
+`source ../pcengine-rust/scratch/local-github.env; LIB=... JOBS=2 nice taskset -c 0-19,21-31
+scripts/ladder.sh --faults`, 2026-12-07 (rustc 1.93.1; fmt and clippy `-D warnings` from rustup
+stable, clean):
+
+| Step | Result |
+| --- | --- |
+| `cargo test --release` | 70 tests pass (71 before: the VDC's unit test went with it to the crate) |
+| Lockstep | 275 of 275 identical |
+| Save states, run-ahead | 18 of 18 titles |
+| Whole-state check, skip on against off | 275 of 275 identical, 191 of them skipped |
+| Seeded faults | 86 caught, 3 missed (the recorded blind spots), as before; the 25 VDC faults made in the staged core, all caught |
+
+Speed: the code is the same; play-pce's wasm before and after is compared in play-pce's
+docs (2026-12-07).
+
 ## 2026-12-03: the wait skip (docs/wait-skip.md)
 
 Scratch trees, tools and logs: `/data/emu/scratch-pce-waitskip-2026-12-03/` (outside every
