@@ -7,7 +7,70 @@ save-state round trip and run-ahead pass on the 18 picture-gate titles, and with
 seeded faults, which pass when exactly the three recorded blind spots are missed (that check was
 added 2026-12-02; before, the step printed its count and failed the script's exit status on any
 miss). Since 2026-12-03 it also runs the wait skip's whole-state check (`scripts/skipcheck.py`).
-The README's "Status" and "Speed" have the rest.
+The "Status" and "Speed" sections that were in the README have the rest; since 2026-12-22 they
+are in [fast-manual.md](fast-manual.md).
+
+## Where it stands (2026-12-22, `49c8cda`)
+
+Two kinds of claim, kept apart. The identity rows compare this fork with the reference's recorded
+runs (the same recordings pcengine-rust is checked against) and with itself; they say the fork
+changes nothing visible, not that anything matches a console. The speed rows say where it is
+faster, and by how much, on the machine named. The dated entries below are the full record.
+
+| Check | Command | Count | Commit, date |
+| --- | --- | --- | --- |
+| Format and lint | `cargo fmt --check`, `cargo clippy -D warnings` (stable) | clean | `49c8cda`, 2026-12-07 |
+| Unit and document tests | `cargo test --release` | 70 pass | `49c8cda`, 2026-12-07; again with the README of this pass, 2026-12-22 (`cargo test`, development profile: 70) |
+| Side by side with the reference's recorded runs | `scripts/lockstep.py --reference-cache external/refcache` (in `scripts/ladder.sh`) | 275 of 275 cases identical; the reference at pcengine-python `62d878c` | `49c8cda`, 2026-12-07 |
+| Save states and run-ahead | in `scripts/ladder.sh` | 18 of 18 titles | `49c8cda`, 2026-12-07 |
+| Idle-loop step ("wait skip") on against off, whole state every frame | `scripts/skipcheck.py` | 275 of 275 identical, 191 of them skipped | `49c8cda`, 2026-12-07 |
+| Faults put in on purpose | `scripts/seeded_faults.py` | 86 caught, 3 missed: the three recorded blind spots | `49c8cda`, 2026-12-07 |
+| The README's example as a program | extracted from the README into a new project that depends on this crate, run on Covell's test card | writes a 341 x 242 picture, byte for byte the file pcengine-rust's README example writes | `49c8cda`, 2026-12-22 |
+| Speed against pcengine-rust, five titles, three code layouts | `scripts/ab.sh` (best of 8 a side, one pinned efficiency core) | x4.624, x4.596, x4.728 (872 to 1108 frames a second against 195 to 239) | against pcengine-rust `26ea621`, 2026-11-19 (commit names from before the history reset) |
+| Speed of the wait skip, five titles, three layouts | `ROUNDS=8 CPU=29 scripts/ab.sh` against the build before it | x1.337, x1.358, x1.376; every title up on every layout (x1.09 to x1.73) | against `8e28b37`, 2026-12-03 |
+| Speed of the wait skip in a browser | play-pce's build before and after, headless Chromium, one pinned core, best of 6 | R-Type x1.42, Blazing Lazers x1.32, Daimakaimura (SuperGrafx) x1.33; a Super CD game x1.05, level (no skip with a port device) | 2026-12-03 |
+| Under Node (wasm), five titles | `scripts/wasm-bench.sh` | 504 to 655 frames a second, 8.4 to 10.9 times real time (not an A/B) | 2026-11-19 |
+
+**Not rerun on 2026-12-22, and why that is safe.** `49c8cda` is the commit the 2026-12-07 run
+was made on and it is still the main line; nothing has changed since.
+
+**What the speed rows do not show.** Every figure is from one desktop processor (an Intel
+i9-13900K shared with other work). No phone or other low-power device, the hardware the fork was
+made for, has been measured. No speed figure has been taken since the video chip moved to its
+own crate on 2026-12-07 ("the code is the same", below, is a statement about the source, not a
+measurement here; play-pce's own record compares its build before and after).
+
+### Upstream and downstream
+
+| What | Commit | Read from |
+| --- | --- | --- |
+| pcengine-rust, the parent, last merged at | `d37a0fb` | this repository's history (merge `ee5ebf9`) |
+| pcengine-python, the reference whose recorded runs are used | `62d878c` | `scripts/fetch_pcenginepython.sh` |
+| huc6280-rust-fast, the CPU | `b9294eb` | `Cargo.toml` |
+| huc6270-rust-fast, the video chip | `4d27218` | `Cargo.toml` |
+| play-pce, the browser player, builds on this fork | named in its own manifest's comments | not checked further here |
+
+**Waiting to travel down from the parent** (pcengine-rust is at `5c33ef4`): `8cd7a58`, socket 5's
+`PortDevice::next_due` with its two cases (277 cases there, 275 here) and the reference pin
+`4fd534c`; and `2dc5e94`, the video chip as a crate, which this fork made on its own side
+(`49c8cda`) and will meet as a merge conflict to resolve, not as new behaviour. `next_due` is the
+socket method this fork's own [not-kept.md](not-kept.md) asked for ("Coarser catch-up of the CD
+unit"); using it for the CD unit is the open speed item.
+
+Both core crates are on GitHub (checked 2026-12-22), so the entries below that say "until it is
+on GitHub" describe a step that is done.
+
+### Branches
+
+`main` (equal to GitHub's); `docs-2026-12-22` (this documentation pass, local); `wait-skip`, a
+local branch whose work is on main; `sweep-tool-2026-12-22`, another task's local branch, not
+described here.
+
+### Owed
+
+- Merge pcengine-rust `8cd7a58` and `2dc5e94`, then the gate.
+- A speed measurement on the hardware the fork is for.
+- The three blind spots of the seeded faults (the parent's, [seeded-faults.md](seeded-faults.md)).
 
 ## 2026-12-07: the VDC in its own crate, huc6270-rust-fast `4d27218`
 
@@ -39,7 +102,7 @@ docs (2026-12-07).
 
 ## 2026-12-03: the wait skip (docs/wait-skip.md)
 
-Scratch trees, tools and logs: `/data/emu/scratch-pce-waitskip-2026-12-03/` (outside every
+Scratch trees, tools and logs: the wait-skip task's scratch directory (outside every
 repository). Machine shared: load 28 to 55 from other agents' work (the SNES sweep among them)
 and this task's own gates; CPU 20 never used.
 
