@@ -27,6 +27,12 @@ if [ "${1:-}" = "--faults" ]; then
     RECORDED_MISSED="accesses-after-a-stop-made served-access-made-at-the-old-time wait-not-settled"
     FAULTS=$(nice python3 "$ROOT/scripts/seeded_faults.py" --jobs "$JOBS") || true
     printf '%s\n' "$FAULTS" | tail -1
+    # The script's exit status is 1 for the recorded misses too, so its total is what shows that
+    # it reached the end: a fault whose text has moved, or that does not build, stops it before.
+    if ! printf '%s\n' "$FAULTS" | tail -1 | grep -Eq '^[0-9]+ caught, [0-9]+ missed$'; then
+        echo "rung 7: FAIL (the run stopped before its total; the lines above say why)"
+        exit 1
+    fi
     MISSED=$(printf '%s\n' "$FAULTS" | sed -n 's/^\([^ :]*\).*: MISSED$/\1/p' | sort | tr '\n' ' ' | sed 's/ $//')
     if [ "$MISSED" != "$RECORDED_MISSED" ]; then
         printf '%s\n' "$FAULTS" | grep MISSED || true
