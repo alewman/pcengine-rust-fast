@@ -184,8 +184,9 @@ fork adds public functions and changes none: `Board::touch` and
   runs with them on.
 - **Save states** are the base board's, byte for byte, for the same run (the
   bench's checksum covers the snapshot); the format and the refusals are
-  the base board's (format version 3 since the clean rewrite: a state saved
-  by 0.2.0 or earlier is refused, not converted). The PSG's level curve is a written-out table of doubles
+  the base board's (format version 4 since 2026-12-23: the VDC's scroll and raster compare
+  changed shape, huc6270-python `ee7c482`; a state saved at version 3 or earlier is refused, not
+  converted). The PSG's level curve is a written-out table of doubles
   (`LEVEL_BITS`, from pcengine-rust), so a state saved in a browser has a
   native build's bytes.
 

@@ -97,13 +97,18 @@ faster where that matters. Neither says anything about the hardware.
 | Side by side with the reference's recorded runs | 275 cases: 180 HuCards, 23 longer runs with sound, Covell's timing test, and 71 cases with a test device in a socket or a switch off its default | 275 of 275 identical on every frame: the CPU's bus log, the picture, the sound, the CPU's state. The same recordings pcengine-rust is checked against |
 | Idle-loop step on against off | every case run both ways, the whole machine state compared each frame | 275 of 275 identical; 191 of them take the step |
 | Save states | 18 games saved, loaded and continued; run-ahead | 18 of 18 |
-| Faults put in on purpose | 89 one-line faults, in the parent's code and in this fork's shortcuts | 86 caught, 3 missed (named above): the checks can fail |
-| `cargo test` | 70 tests, this README's example among them | the parent's unit tests and the fork's own invariants |
+| Faults put in on purpose | 93 one-line faults, in the parent's code and in this fork's shortcuts | 90 caught, 3 missed (named above): the checks can fail |
+| `cargo test` | 71 tests, this README's example among them | the parent's unit tests and the fork's own invariants |
 | Speed (`scripts/ab.sh`; the player's build in headless Chromium) | both sides built under three code layouts, timed in alternation on one pinned core, every picture and sample checksummed equal; in the browser, the build before and after | a change is kept only if it wins on every layout (one build can win by luck of where the linker puts code); the figures above |
 
-The identity checks were last run in full on 2026-12-07 at `49c8cda`, which is the main line.
-The recorded runs come from pcengine-rust's cache or the reference itself; continuous
-integration runs `cargo test` and Covell's test. [docs/status.md](docs/status.md) has the rest.
+The identity checks were last run in full on 2026-12-23 at `e69c7e4` (`scripts/ladder.sh
+--faults`, branch `carry-pce-raster`, WSL2 on the gaming PC): 71 tests passed, 275 of 275 cases
+identical to pcengine-python `1c17a20` (the parent's fresh reference traces), 18 of 18 save-state
+titles, 275 of 275 identical with the wait skip and without (191 skipped), 90 of 93 faults caught
+(the three named above missed). `fmt` and `clippy -D warnings` were clean in the precheck (this
+fork's ladder script does not run them). The recorded runs come from pcengine-rust's cache or the
+reference itself; continuous integration runs `cargo test` and Covell's test.
+[docs/status.md](docs/status.md) has the rest.
 
 ```console
 cargo test --release               # the unit tests and this README's example: needs no game
@@ -121,7 +126,10 @@ A wrong behaviour found here is reported to pcengine-python, fixed there, and ar
 merging pcengine-rust (last merged at its `d37a0fb`). It is built on the fast versions of two
 separate cores, each depended on at a fixed commit (a pin):
 [huc6280-rust-fast](https://github.com/alewman/huc6280-rust-fast) (the CPU, `b9294eb`) and
-[huc6270-rust-fast](https://github.com/alewman/huc6270-rust-fast) (the video chip, `4d27218`).
+[huc6270-rust-fast](https://github.com/alewman/huc6270-rust-fast) (the video chip, `64889ab` on
+its `carry-pce-raster` branch pending merge; `main` is `4d27218`). Branch `carry-pce-raster`
+(on `fixes2-2026-12-22` `c2fb14f`, `main` `c9e2ce0`) follows pcengine-python `1c17a20` (the
+raster compare and the scroll's place, 2026-12-23) through that core.
 The family's browser player, play-pce, is built on it, with the SuperGrafx and CD add-on crates.
 
 ## More to read

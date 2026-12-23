@@ -85,9 +85,10 @@ below were that).
 | `bat-height-from-the-width-bit` | `vdc/background.rs` | the BAT's height follows MWR D5 | rung 2 (`base-probe`) |
 | `vdw-eight-bits` | `vdc/regs.rs` | the display height register is 8 bits wide | rung 2 (`base-probe`) |
 | `display-start-a-character-late` | `vdc/sequencer.rs` | the display starts HDS + 2 characters after the line step, not HDS + 1 | rung 2 (`covell`) |
-| `scroll-latched-a-character-early` | `vdc/sequencer.rs` | the scroll is taken 24 dots before the display start, not 16 (the closed-box fit) | rung 2 (`base-probe`) |
-| `byr-reloads-on-the-msb-only` | `vdc/chip.rs` | a write of BYR's low byte alone does not reload the vertical scroll counter | rung 2 (`base-probe`) |
-| `scroll-counter-not-stepped` | `vdc/chip.rs` | the vertical scroll counter does not count the line steps | rung 2 (`covell`) |
+| `scroll-taken-one-dot-late` | `vdc/sequencer.rs` | the scroll is taken 33 dots before the display start, not 34 (docs/raster-line.md) | rung 2 (`base-probe`) |
+| `byr-reloads-on-the-msb-only` | `vdc/chip.rs` | a write of BYR's low byte alone does not mark BYR written | rung 2 (`base-probe`) |
+| `scroll-counter-not-stepped` | `vdc/chip.rs` | the vertical scroll counter does not count the lines | rung 2 (`covell`) |
+| `raster-compare-one-dot-late` | `vdc/sequencer.rs` | the raster compare fires one dot late (14 dots before the display width's end, not 15) | rung 2 (`base-probe`) |
 | `vds-a-line-short` | `vdc/sequencer.rs` | the display period starts a line early | rung 2 (`covell`) |
 | `front-porch-vcr-plus-two` | `vdc/sequencer.rs` | the front porch is VCR + 2 lines, not pcetech's VCR + 3 | rung 5 (`sw-psg-mame-aero`) |
 | `raster-counter-one-at-the-display` | `vdc/sequencer.rs` | the raster counter is $41, not $40, on the line before the display period | rung 2 (`base-probe`) |
@@ -190,7 +191,7 @@ below, **76 caught, 0 missed**. The new eight are caught by the same checks as o
 hold directly, not through `Board::hold`, which also calls `touch`). Every fault of the 0.1.0 run is
 caught by the same check as then.
 
-## This fork's shortcuts (seventeen since 2026-11-19)
+## This fork's shortcuts (seventeen since 2026-11-19; twenty since 2026-12-23)
 
 2026-11-19: all seventeen caught. Three of the twenty went with the clean rewrite:
 `line-events-not-emptied` (its text was in the withdrawn sequencer; cut unread),
@@ -213,6 +214,9 @@ test program now runs at high CPU speed. The faults are built without LTO (the s
 | `horizon-sleeps-through-a-dma` | `board.rs` | the event horizon does not stop for a running VRAM DMA: its words move late | `cargo test` (`a_port_device_that_reaches_a_vdc_from_catch_up_moves_the_horizon`) |
 | `access-keeps-the-old-horizon` | `board.rs` | what an access schedules (a VRAM commit, the timer's start) is not in the event horizon | `cargo test` (`every_device_is_caught_up_after_every_instruction`) |
 | `next-event-forgets-the-commit` | `vdc/chip.rs` | a VDC's next event leaves out a waiting VRAM access's slot | `cargo test` (`every_device_is_caught_up_after_every_instruction`) |
+| `horizon-forgets-the-vdcs` | `board.rs` | the event horizon leaves out the VDC's next event (the raster compare's, with the scroll's) | rung 2 (`covell`) |
+| `next-event-forgets-the-raster` | `vdc/sequencer.rs` | the VDC's next event leaves out the sequence's raster event | rung 2 (`base-probe`) |
+| `advance-waits-past-the-horizon` | `board.rs` | a cycle that ends exactly on the event horizon does not run the event due there | `cargo test` (`board::tests::a_cycle_that_ends_on_the_horizon_runs_the_event_due_there`) |
 | `any-card-is-plain` | `board.rs` | a card that is not this crate's own (it may hold the CPU, raise IRQ2) has its accesses cut short too | rung 5 (`sock-card-bonk`) |
 | `quiet-access-with-a-hold-waiting` | `board.rs` | a work RAM or card access is cut short with a hold from outside waiting | `cargo test` (`a_hold_from_a_port_devices_catch_up_stretches_that_ram_access`) |
 | `palette-write-waits-for-the-row-end` | `video.rs` | the capture's quick row is taken with palette writes inside the row: they show from the next row | rung 2 (`covell`) |
@@ -252,3 +256,14 @@ are delivered by the `advance_events` that set `due`) and `skip-after-another-in
 board's and the CPU's last opcode after an `RTI` into the head differ from the unskipped run's
 only until the next fetch's callback overwrites them on the quiet path, where nothing reads them).
 The guards stay. So the fork's total is 89: 86 caught, the three recorded blind spots missed.
+
+**2026-12-23 (the raster compare's carry, pcengine-python `1c17a20`): 93 faults, 90 caught, 3
+missed.** The 67 faults shared with pcengine-rust (64 caught; the same three blind spots missed)
+and the fork's 26 (the 20 shortcuts including three new item-8 faults, and the 6 wait-skip
+faults); pcengine-rust's three socket-5 `next_due` faults are not here (this fork has not
+merged `8cd7a58`). The new
+`horizon-forgets-the-vdcs` is caught by rung 2 (`covell`), `next-event-forgets-the-raster` by
+rung 2 (`base-probe`), `advance-waits-past-the-horizon` by `cargo test`
+(`board::tests::a_cycle_that_ends_on_the_horizon_runs_the_event_due_there`); the updated
+`scroll-taken-one-dot-late` and `raster-compare-one-dot-late` by rung 2 (`base-probe`) and
+`scroll-counter-not-stepped` by rung 2 (`covell`).

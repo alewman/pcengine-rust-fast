@@ -10,6 +10,88 @@ miss). Since 2026-12-03 it also runs the wait skip's whole-state check (`scripts
 The "Status" and "Speed" sections that were in the README have the rest; since 2026-12-22 they
 are in [fast-manual.md](fast-manual.md).
 
+## Where it stands (2026-12-23, gate at `e69c7e4` on branch `carry-pce-raster`)
+
+Two kinds of claim, kept apart. The identity rows compare this fork with the reference's recorded
+runs (fresh traces of pcengine-python `1c17a20` made by pcengine-rust's gate at the same pin, 277
+for 275 cases here) and with itself; they say the fork changes nothing visible, not that anything
+matches a console. The fork's branch `carry-pce-raster` sits on `fixes2-2026-12-22` (`c2fb14f`;
+`main` `c9e2ce0`), merges the parent's raster carry through huc6270-rust-fast `64889ab`
+(huc6270-python `ee7c482`: the raster compare 15 dots before the display width's end, the scroll
+taken once a line 34 dots before the display start) and pins pcengine-python `1c17a20`.
+
+| Check | Command | Count | Commit, date |
+| --- | --- | --- | --- |
+| The pins | `Cargo.toml`, `scripts/fetch_pcenginepython.sh` | huc6280-rust-fast `b9294eb`, huc6270-rust-fast `64889ab` (branch `carry-pce-raster`), pcengine-python `1c17a20` | `e69c7e4`, 2026-12-23 |
+| Format and lint | `cargo fmt --check`, `cargo clippy -D warnings` (stable), in the precheck | clean | `e69c7e4`, 2026-12-23 |
+| Unit and document tests | `cargo test --release` in `scripts/ladder.sh` | 71 pass (the parent's 65, the fork's own 5, and the new horizon test) | `e69c7e4`, 2026-12-23 |
+| Side by side with the reference's recorded runs | `scripts/lockstep.py --reference-cache external/refcache` (in `scripts/ladder.sh`) | 275 of 275 cases identical; the reference at pcengine-python `1c17a20` | `e69c7e4`, 2026-12-23 |
+| Save states and run-ahead | in `scripts/ladder.sh` | 18 of 18 titles | `e69c7e4`, 2026-12-23 |
+| Idle-loop step ("wait skip") on against off, whole state every frame | `scripts/skipcheck.py` | 275 of 275 identical, 191 of them skipped | `e69c7e4`, 2026-12-23 |
+| Faults put in on purpose | `scripts/seeded_faults.py` | 90 caught, 3 missed: the three recorded blind spots | `e69c7e4`, 2026-12-23 |
+| Speed against pcengine-rust, five titles, three code layouts | `scripts/ab.sh` | x4.624, x4.596, x4.728 (872 to 1108 frames a second against 195 to 239) | against pcengine-rust `26ea621`, 2026-11-19 |
+| Speed of the wait skip, five titles, three layouts | `ROUNDS=8 CPU=29 scripts/ab.sh` | x1.337, x1.358, x1.376; every title up on every layout | against `8e28b37`, 2026-12-03 |
+
+The identity rows are one run of `LIB=... SF2=... JOBS=8 nice -n 5 scripts/ladder.sh --faults`,
+2026-12-23 19:05:08-19:16:09 UTC (11 min 1 s wall; job-budget 660.83 s, peak 625.1 MiB, oom_kill
+0) in WSL2 on the gaming PC (PyPy 3.11 for the reference, `ulimit -v 8388608`), exit 0 ("gate:
+PASS"). A first full run at `2fe1dfb` (18:52:23-19:04:00 UTC) passed every rung but rung 7,
+which missed one fault of its own, the new `advance-waits-past-the-horizon` (a cycle ending
+exactly on the event horizon must run the event due there): `src/board.rs` gained the unit test
+`board::tests::a_cycle_that_ends_on_the_horizon_runs_the_event_due_there` (71 tests now) and the
+gate was re-run on `e69c7e4`. Save-state format version 4 (the VDC's Sequencer and scroll state
+changed shape); `tests/state.rs`'s old-format refusals name version 4. The reference side's
+`scripts/pce_trace.py` and `scripts/reference_notes.py` import `VARIANTS`/`Psg` from
+`huc6280_psg_python` (pcengine-python `9914ccb` moved the PSG to its own core, pinned `9e75523`
+by `1c17a20`). `scripts/seeded_faults.py`: 93 faults (89 before): the parent's 70 (3 socket-5
+faults not here) and the fork's 26 (17 shortcuts + 6 wait-skip + 3 new item-8 faults:
+`horizon-forgets-the-vdcs`, `next-event-forgets-the-raster`, `advance-waits-past-the-horizon`).
+No speed claim: no speed-code change; `ab.sh` not run.
+
+**Item 8 (fast paths that predict the next raster interrupt or park the CPU until one).**
+- `Board::horizon` (`board.rs`) is the earliest of the next line start, the row end, each VDC's
+  `next_event()` and the timer's next tick (`i64::MIN` while a VDC DMA runs); `look_ahead` makes
+  `events_at` that horizon and `wake` the same (or `i64::MIN` with a port device, whose
+  `catch_up` runs every cycle). It reads `vdc.next_event()` live, so the new raster place
+  (display start + HDW and the dot clock, scheduled at the display start) and the scroll event
+  (scheduled in `hsync` with HDS) enter it with no cached time. `finish_access` clears `wake`
+  and `events_at` and recomputes after every access, so a VDC register write mid-line that
+  changes what the VDC will schedule is seen at once.
+- `advance_with` moves a cycle and returns early only while `mclk < wake`; `read`/`write`/`idle`
+  take their quiet paths only while `mclk < wake`; `read_in_full`/`write_in_full`/
+  `idle_in_full` run `advance_events` when `mclk >= wake`.
+- The wait skip (`waitskip.rs`) parks a waiting loop up to `wake - 1 - mclk`; `wait_skip_possible`
+  requires `wake > mclk`, no port device, nothing unsettled or stale, no hold; `vouched` refuses
+  hardware pages (a loop reading VDC status is not skipped); `run_frame` calls `wait_skip` only
+  after `advance_events` sets `due`; the reads of a skipped iteration are checked by `peek`.
+- `Vdc::next_event` (`huc6270-rust-fast/src/chip.rs`) folds `seq_next_event`, `commit_event` and
+  `dma_next_event` with `earlier`; `Sequencer::next_event` returns the earliest scheduled event,
+  now including `Event::Raster` (scheduled at the display start) and `Event::Latch` (in `hsync`).
+  The fork's own `chip.rs` code is that fold, `holding`, `render_line`/`row_into` and
+  `drawn_row`; none predicts a time. No closed-form raster/vblank prediction exists in this
+  fork (checked by search for HDS/HDW/divider/raster/next_line_start).
+- Seeded faults for each: `horizon-forgets-the-vdcs` (horizon drops `vdc.next_event`; caught by
+  rung 2 `covell`), `next-event-forgets-the-raster` (staged core: `Sequencer::next_event` drops
+  `Event::Raster`; caught by rung 2 `base-probe`), `advance-waits-past-the-horizon` (caught by
+  the new test above); plus the existing fork faults on the same paths (`the later of two
+  events`, `next-event-forgets-the-commit`, `access-keeps-the-old-horizon`,
+  `port-catch-up-keeps-the-old-horizon`, `horizon-waits-for-the-underflow`,
+  `horizon-sleeps-through-a-dma`, `skip-reaches-the-horizon`, `skip-one-iteration-too-many`,
+  `skip-reads-not-checked`, `skip-learns-writes`, `full-read-skips-the-events`), and the shared
+  VDC faults `raster-compare-one-dot-late`, `scroll-taken-one-dot-late`,
+  `scroll-counter-not-stepped`.
+
+**Changed since that gate:** documentation only (the README, this file, `fast-manual.md`'s
+save-state paragraph, `seeded-faults.md`).
+
+**Upstream and downstream.** The parent pcengine-rust is merged up to `d37a0fb` on this fork; the
+parent's `carry-pce-raster` branch (gate `952787e`) is not merged here. The core
+huc6280-rust-fast is pinned at `b9294eb`; huc6270-rust-fast at `64889ab` (its `carry-pce-raster`
+branch; `main` `4d27218`). play-pce, the browser player, builds this repository.
+
+**Branches.** `main` (`c9e2ce0`); `carry-pce-raster` (`e69c7e4` plus this documentation commit).
+Nothing pushed.
+
 ## Where it stands (2026-12-22, `49c8cda`)
 
 Two kinds of claim, kept apart. The identity rows compare this fork with the reference's recorded
