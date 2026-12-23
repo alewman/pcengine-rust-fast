@@ -85,8 +85,8 @@ after that merge:
 
 pcengine-rust's ladder, which this gate runs from the same cases and the
 same reference cache, is in its README (its
-[Status](https://github.com/alewman/pcengine-rust#status) and
-[How it is proven](https://github.com/alewman/pcengine-rust#how-it-is-proven));
+[Status](https://github.com/alewman/pcengine-rust/blob/main/docs/manual.md#status) and
+[How it is proven](https://github.com/alewman/pcengine-rust/blob/main/docs/manual.md#how-it-is-proven));
 the reference's traces are pcengine-python `03ac699`'s on all 275 cases, 84,200
 frames. **Nothing here was run on a real console**: the board is proven equal
 to pcengine-python, and how close that is to the hardware is the reference's
@@ -150,8 +150,8 @@ This example is compiled and run by `cargo test` (as a doctest), as is the
 one in `src/lib.rs`. The machine rows, cards, frames, picture, audio, pads,
 save states, switches, reset and the twelve sockets an add-on plugs into are
 the base board's: its README's
-[Using it](https://github.com/alewman/pcengine-rust#using-it) and
-[How an add-on crate plugs in](https://github.com/alewman/pcengine-rust#how-an-add-on-crate-plugs-in)
+[Using it](https://github.com/alewman/pcengine-rust/blob/main/docs/manual.md#using-it) and
+[How an add-on crate plugs in](https://github.com/alewman/pcengine-rust/blob/main/docs/manual.md#how-an-add-on-crate-plugs-in)
 are the guide.
 
 ### What a host must know
@@ -454,7 +454,7 @@ and runs by hand.
 ### Layout
 
 pcengine-rust's modules, with the same names (its README's
-[Layout](https://github.com/alewman/pcengine-rust#layout)). The fork adds
+[Layout](https://github.com/alewman/pcengine-rust/blob/main/docs/manual.md#layout)). The fork adds
 `src/bin/pce-profile.rs`, `tests/fork.rs`, `scripts/ladder.sh`, `ab.py`,
 `profile.py`, `wasm-bench.sh`, `wasm-bench/` (a crate of its own: the board
 behind five plain exports for `wasm32-unknown-unknown`, run under Node) and
