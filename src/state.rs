@@ -65,9 +65,12 @@ pub const MAGIC: &[u8; 8] = b"PCERSTAT";
 /// 2 since 0.2.0: the CPU's state gained `polled_irq_lines` (huc6280-rust 0.2.0), the PSG lost
 /// `acc_steps` and gained `levels_units`. 3 since the clean rewrite of 2026-11-19: the VDC's line
 /// machine (`Sequencer`), its scroll state and the DMA engine have new fields, and the timer's
-/// window moved within `Timer`. A state of an earlier version is refused, not converted (see the
-/// module's notes).
-pub const VERSION: u32 = 3;
+/// window moved within `Timer`. 4 since 2026-12-23: the VDC's scroll is taken once a line and the
+/// raster compare hangs from the display's end (huc6270-rust-fast, huc6270-python ee7c482): the
+/// sequencer lost `rcr_compared` and gained `compare_owed` and `stepped`; the chip lost
+/// `bg_y_counter` and gained `byr_written`. A state of an earlier version is refused, not
+/// converted (see the module's notes).
+pub const VERSION: u32 = 4;
 
 /// huc6280-rust's `CpuState`, field for field (it does not derive serde).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

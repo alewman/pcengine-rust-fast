@@ -12,7 +12,7 @@ reference").
 """
 
 from pcengine_python.board import Board
-from pcengine_python.psg import Psg
+from huc6280_psg_python import Psg
 
 
 def silent_units_after_construction() -> None:

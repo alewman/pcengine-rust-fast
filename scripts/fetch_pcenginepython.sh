@@ -16,9 +16,12 @@
 #   install the core from instead of the pyproject's GitHub pin (its own dependency,
 #   6502-python, still comes by the core's pin).
 set -euo pipefail
-# 62d878c: its history reset 647de63 (2026-11-21, 03ac699's board), the core's repin below, and
-# the GPL clean-out and author-respect passes (scripts, tests, docs; src/ unchanged).
-COMMIT=62d878c75921694bf79e01b889549fa9988c0cc9
+# 1c17a20 (2026-12-23): the raster compare hangs from the display's end and the scroll is
+# taken in one step (docs/raster-line.md); huc6270-python pinned at ee7c482, its tests updated
+# (tests/test_vdc_timing.py), docs and the raster probe card. Over 4fd534c (socket 5's
+# `PortDevice.next_due()`) and 62d878c (its history reset 647de63, 2026-11-21, 03ac699's board,
+# the core's repin below, and the GPL clean-out and author-respect passes; src/ unchanged).
+COMMIT=1c17a203a8f3fe850ec01bad74dbb99e4b449590
 # 03d1247: huc6280-python's history reset 5cff9e8 (6ce348e's core) with 6502-python repinned;
 # the pin the reference's pyproject still names.
 CORE_COMMIT=03d1247660aeb50086240abd88ee2cb4b90f5d4e

@@ -251,23 +251,29 @@ FAULTS = {
         "let start = now + (self.regs.hds() + 2) * CHARACTER_DOTS * self.seq.divider;",
         "the display starts HDS + 2 characters after the line step, not HDS + 1",
     ),
-    "scroll-latched-a-character-early": (
+    "scroll-taken-one-dot-late": (
         "vdc/sequencer.rs",
-        "let latch = now.max(start - SCROLL_LATCH_DOTS * self.seq.divider);",
-        "let latch = now.max(start - (SCROLL_LATCH_DOTS + 8) * self.seq.divider);",
-        "the scroll is taken 24 dots before the display start, not 16 (the closed-box fit)",
+        "mclk.max(start - SCROLL_LATCH_DOTS * divider)",
+        "mclk.max(start - (SCROLL_LATCH_DOTS - 1) * divider)",
+        "the scroll is taken 33 dots before the display start, not 34 (docs/raster-line.md)",
     ),
     "byr-reloads-on-the-msb-only": (
         "vdc/chip.rs",
         "        if register == r::BYR {",
         "        if register == r::BYR && msb {",
-        "a write of BYR's low byte alone does not reload the vertical scroll counter",
+        "a write of BYR's low byte alone does not mark BYR written",
     ),
     "scroll-counter-not-stepped": (
         "vdc/chip.rs",
-        "self.bg_y_counter = (self.bg_y_counter + 1) & 0x1FF;",
-        "self.bg_y_counter &= 0x1FF;",
-        "the vertical scroll counter does not count the line steps",
+        "            self.bg_y_offset = (base + 1) & 0x1FF;",
+        "            self.bg_y_offset = base & 0x1FF;",
+        "the vertical scroll counter does not count the lines",
+    ),
+    "raster-compare-one-dot-late": (
+        "vdc/sequencer.rs",
+        "pub const RASTER_COMPARE_DOTS: i64 = 15;",
+        "pub const RASTER_COMPARE_DOTS: i64 = 14;",
+        "the raster compare fires one dot late (14 dots before the display width's end, not 15)",
     ),
     "vds-a-line-short": (
         "vdc/sequencer.rs",
@@ -477,6 +483,26 @@ FAULTS = {
         "            earlier(self.seq_next_event(), self.commit_event()),\n",
         "            self.seq_next_event(),\n",
         "a VDC's next event leaves out a waiting VRAM access's slot",
+    ),
+    # item 8: the raster compare's place reaches the CPU through the VDC's next event and the
+    # board's horizon; the horizon and the wait skip park the CPU until it
+    "horizon-forgets-the-vdcs": (
+        "board.rs",
+        "            if let Some(vdc_at) = vdc.next_event() {\n                at = at.min(vdc_at);\n            }\n",
+        "            let _ = vdc.next_event();\n",
+        "the event horizon leaves out the VDC's next event (the raster compare's, with the scroll's)",
+    ),
+    "next-event-forgets-the-raster": (
+        "vdc/sequencer.rs",
+        "        self.events.first().map(|e| e.0)",
+        "        self.events.iter().find(|e| e.2 != Event::Raster).map(|e| e.0)",
+        "the VDC's next event leaves out the sequence's raster event",
+    ),
+    "advance-waits-past-the-horizon": (
+        "board.rs",
+        "        if self.mclk < self.wake {\n            return;\n        }\n        self.advance_events(pins);",
+        "        if self.mclk <= self.wake {\n            return;\n        }\n        self.advance_events(pins);",
+        "a cycle that ends exactly on the event horizon does not run the event due there",
     ),
     "any-card-is-plain": (
         "board.rs",

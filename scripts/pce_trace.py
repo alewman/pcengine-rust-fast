@@ -38,7 +38,7 @@ from pcengine_python.board import Board
 from pcengine_python.cards import RomCard, TennokoeCard, make_card
 from pcengine_python.cpu_io.timer import Timer
 from pcengine_python.machine import HARDWARE_FIRST_PAGE, MASTER_HZ, PC_ENGINE, TURBOGRAFX_16
-from pcengine_python.psg import VARIANTS, Psg
+from huc6280_psg_python import VARIANTS, Psg  # pcengine-python 9914ccb moved the PSG to its own core
 from pcengine_python.system import build
 
 BUTTONS = {

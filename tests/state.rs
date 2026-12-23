@@ -271,7 +271,7 @@ fn a_state_of_the_previous_format_is_refused() {
     system.run_frame();
     let error = refusal(&mut system, old);
     assert!(
-        error.contains("version 1, not 3"),
+        error.contains("version 1, not 4"),
         "unexpected refusal: {error}"
     );
 }
@@ -285,7 +285,7 @@ fn a_state_of_the_withdrawn_line_machine_is_refused() {
     system.run_frame();
     let error = refusal(&mut system, old);
     assert!(
-        error.contains("version 2, not 3"),
+        error.contains("version 2, not 4"),
         "unexpected refusal: {error}"
     );
 }

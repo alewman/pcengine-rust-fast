@@ -26,7 +26,7 @@ huc6280 = { package = "huc6280-rust-fast", git = "https://github.com/alewman/huc
 # this fork kept in its own src/vdc/ until 2026-12-07, when the HuC6270 became its own core. By
 # git revision on GitHub; until it is pushed, cargo fetches it from the sibling clone with
 # ../pcengine-rust/scratch/local-github.env sourced (the pin as written).
-huc6270 = { package = "huc6270-rust-fast", git = "https://github.com/alewman/huc6270-rust-fast", rev = "4d27218acd997bd3f05c3a08f5b0eb479153f381" }  # 4d27218: the fork of huc6270-rust c9370fc
+huc6270 = { package = "huc6270-rust-fast", git = "https://github.com/alewman/huc6270-rust-fast", rev = "64889ab7e55a312a6301a5cdcb04020fef742358" }  # 64889ab: the fork of huc6270-rust c9370fc plus the raster compare and the scroll's place (huc6270-python ee7c482)
 # Save states (src/state.rs) and the card's identity in them.
 serde = { version = "1", features = ["derive"] }
 bincode = "1.3"

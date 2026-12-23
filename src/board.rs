@@ -1234,3 +1234,32 @@ impl Bus for Board {
         self.idle_in_full(pins)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The fork's shortcut moves a cycle only while it stays before the event horizon; a cycle
+    /// that ends exactly on the horizon must run the event due there (item 8: the horizon
+    /// includes the VDC's next event, the raster compare's with the scroll's).
+    #[test]
+    fn a_cycle_that_ends_on_the_horizon_runs_the_event_due_there() {
+        let mut board = Board::new(BoardOptions::default()).unwrap();
+        board.advance_events(None); // decide, deliver the lines, and compute the horizon
+        let wake = board.wake;
+        assert!(wake > board.mclk, "wake {wake}, mclk {}", board.mclk);
+        assert_eq!(
+            board.vdcs[0].next_event(),
+            Some(wake),
+            "the VDC's next event is the horizon"
+        );
+        let clocks = wake - board.mclk;
+        board.advance_with(clocks, None);
+        assert_eq!(board.mclk, wake);
+        assert_ne!(
+            board.vdcs[0].next_event(),
+            Some(wake),
+            "the event at the horizon was not run"
+        );
+    }
+}
