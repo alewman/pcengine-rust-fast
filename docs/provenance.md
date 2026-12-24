@@ -48,3 +48,12 @@ above are the audit as it was. Item by item now:
 Counts since 2026-11-19: every row clean; nothing left to rewrite or settle for licence reasons.
 The core, huc6280-rust-fast `73f0829`, is audited in its own repository (huc6280-rust's clean
 rewrite merged). What play-pce distributes becomes clean when it is rebuilt on this revision.
+
+## Note, 2026-12-24: the blanking flag from the display start
+
+`src/board.rs`, `src/trace.rs` and `src/state.rs` carry pcengine-python `9556c49` (line-2026-12-23),
+as in pcengine-rust: `vblank_lead` for `vblank_dots`, the save state's `Cpu.opcode`
+(huc6280-python `1fcc0ed`) and the VDC's new state (huc6270-rust-fast `391f805`,
+huc6270-python `adadbe0`), version 5; the fork's shortcuts are unchanged.
+`scripts/fetch_pcenginepython.sh` pins `9556c49`. No emulator source was opened; the cores
+remain huc6280-rust-fast and huc6270-rust-fast (clean).

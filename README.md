@@ -125,11 +125,12 @@ but must not change a cycle, and must show a speed gain on every code layout it 
 A wrong behaviour found here is reported to pcengine-python, fixed there, and arrives here by
 merging pcengine-rust (last merged at its `d37a0fb`). It is built on the fast versions of two
 separate cores, each depended on at a fixed commit (a pin):
-[huc6280-rust-fast](https://github.com/alewman/huc6280-rust-fast) (the CPU, `b9294eb`) and
-[huc6270-rust-fast](https://github.com/alewman/huc6270-rust-fast) (the video chip, `64889ab` on
-its `carry-pce-raster` branch pending merge; `main` is `4d27218`). Branch `carry-pce-raster`
-(on `fixes2-2026-12-22` `c2fb14f`, `main` `c9e2ce0`) follows pcengine-python `1c17a20` (the
-raster compare and the scroll's place, 2026-12-23) through that core.
+[huc6280-rust-fast](https://github.com/alewman/huc6280-rust-fast) (the CPU, `6d60d4c`) and
+[huc6270-rust-fast](https://github.com/alewman/huc6270-rust-fast) (the video chip, `391f805`),
+both on their `carry-pce-line` branches pending merge (`main` has `b9294eb` and `4d27218`).
+Branch `carry-pce-line` (on `fixes2-2026-12-22` `c2fb14f`, `main` `c9e2ce0`) follows
+pcengine-python `9556c49` (the blanking flag hanging from the display start, the early latch
+and save-state version 2, 2026-12-23) through that core.
 The family's browser player, play-pce, is built on it, with the SuperGrafx and CD add-on crates.
 
 ## More to read

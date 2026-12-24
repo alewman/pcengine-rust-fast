@@ -5,6 +5,21 @@ Not on crates.io; pin a commit (README).
 
 ## Unreleased
 
+### The blanking flag from the display start; state version 5 (2026-12-24)
+
+- Transcribed from pcengine-python `9556c49` (line-2026-12-23), as in pcengine-rust:
+  `BoardOptions::vblank_lead` (dots before the display start, default 24; 0 is the display
+  start) replaces `vblank_dots`, and so does the trace option `--vblank-lead N|mednafen`;
+  `scripts/pce_trace.py` passes `vblank_lead` to the reference and `scripts/cases.tsv`'s switch
+  cases are `vblank_lead` 0, 8 and 26. The two cores move: huc6270-rust-fast `391f805` (the
+  flag hangs from the display start; early latch and latch for `_stepped`) and
+  huc6280-rust-fast `6d60d4c` (`CpuState.opcode`, `halted = true` refused), both on branch
+  `carry-pce-line`; the reference pin moves `1c17a20` -> `9556c49`. Save-state format version 5.
+  The horizon and the wait skip read the VDC's next event live, which now carries
+  `Event::EarlyLatch` and the `Event::Vblank` at the flag's new place; the new seeded fault
+  `next-event-forgets-the-vblank` proves the horizon sees it. No speed claim: no speed-code
+  change.
+
 ### The wait skip (2026-12-03)
 
 - `System::run_frame` moves the CPU through a waiting loop (reads of work RAM and this crate's

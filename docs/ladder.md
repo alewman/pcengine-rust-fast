@@ -75,8 +75,8 @@ three more devices are defined twice, line for line, in
 The machine rows are crossed (Blazing Lazers on the PC Engine row, where it
 shows its region screen; Gradius and the probe on the TurboGrafx-16 row).
 Each named switch is put away from its default on the probe card and on a
-game: `power_on_seed`, `start_line`, `start_offset`, `vblank_dots` (`None`,
-0 and -18, the best fit to Covell's photographs), `dma_resumes`,
+game: `power_on_seed`, `start_line`, `start_offset`, `vblank_lead` (0, 8
+and 26, the best fit to Covell's photographs), `dma_resumes`,
 `underflow_window_mclk` (0, 1 and the withdrawn 15), `lines_follow_vce_bit2`,
 the PSG's thirteen switches one at a time and its `mame` and `mednafen`
 variants.
