@@ -180,7 +180,9 @@ def main() -> int:
         ("vblank-26", "--vblank-lead 26"),  # the best fit to Covell's photographs
         ("no-dma-resume", "--no-dma-resume"),
         ("timer-window-0", "--timer-window 0"),
-        ("timer-window-1", "--timer-window 1"),
+        # 4, not 1, since the adadbe0 carry: the probe's timer read now lands 3 master clocks
+        # after the underflow, where 4 is the first window that differs from the default 3
+        ("timer-window-4", "--timer-window 4"),
         ("timer-window-15", "--timer-window 15"),  # the withdrawn default
         ("no-bit2-lines", "--no-bit2-lines"),
         ("psg-mame", "--psg-variant mame"),
