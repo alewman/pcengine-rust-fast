@@ -191,7 +191,7 @@ below, **76 caught, 0 missed**. The new eight are caught by the same checks as o
 hold directly, not through `Board::hold`, which also calls `touch`). Every fault of the 0.1.0 run is
 caught by the same check as then.
 
-## This fork's shortcuts (seventeen since 2026-11-19; twenty since 2026-12-23)
+## This fork's shortcuts (seventeen since 2026-11-19; twenty since 2026-12-23; twenty-one since 2026-12-24)
 
 2026-11-19: all seventeen caught. Three of the twenty went with the clean rewrite:
 `line-events-not-emptied` (its text was in the withdrawn sequencer; cut unread),
@@ -216,6 +216,7 @@ test program now runs at high CPU speed. The faults are built without LTO (the s
 | `next-event-forgets-the-commit` | `vdc/chip.rs` | a VDC's next event leaves out a waiting VRAM access's slot | `cargo test` (`every_device_is_caught_up_after_every_instruction`) |
 | `horizon-forgets-the-vdcs` | `board.rs` | the event horizon leaves out the VDC's next event (the raster compare's, with the scroll's) | rung 2 (`covell`) |
 | `next-event-forgets-the-raster` | `vdc/sequencer.rs` | the VDC's next event leaves out the sequence's raster event | rung 2 (`base-probe`) |
+| `next-event-forgets-the-vblank` | `vdc/sequencer.rs` | the VDC's next event leaves out the sequence's vblank event (the blanking flag's new place) | rung 2 (`covell`) |
 | `advance-waits-past-the-horizon` | `board.rs` | a cycle that ends exactly on the event horizon does not run the event due there | `cargo test` (`board::tests::a_cycle_that_ends_on_the_horizon_runs_the_event_due_there`) |
 | `any-card-is-plain` | `board.rs` | a card that is not this crate's own (it may hold the CPU, raise IRQ2) has its accesses cut short too | rung 5 (`sock-card-bonk`) |
 | `quiet-access-with-a-hold-waiting` | `board.rs` | a work RAM or card access is cut short with a hold from outside waiting | `cargo test` (`a_hold_from_a_port_devices_catch_up_stretches_that_ram_access`) |
@@ -267,3 +268,12 @@ rung 2 (`base-probe`), `advance-waits-past-the-horizon` by `cargo test`
 (`board::tests::a_cycle_that_ends_on_the_horizon_runs_the_event_due_there`); the updated
 `scroll-taken-one-dot-late` and `raster-compare-one-dot-late` by rung 2 (`base-probe`) and
 `scroll-counter-not-stepped` by rung 2 (`covell`).
+
+**2026-12-24 (the blanking flag's carry, pcengine-python `9556c49`): 94 faults, 91 caught, 3
+missed.** The 67 faults shared with pcengine-rust (64 caught; the same three blind spots missed)
+and the fork's 27 (the 21 shortcuts including the new `next-event-forgets-the-vblank`, and the 6
+wait-skip faults); pcengine-rust's three socket-5 `next_due` faults are not here (this fork has
+not merged `8cd7a58`). The new `next-event-forgets-the-vblank` (`Sequencer::next_event` drops
+`Event::Vblank`) is caught by rung 2 (`covell`); the fork's three item-8 faults and the updated
+`scroll-taken-one-dot-late`, `raster-compare-one-dot-late` and `scroll-counter-not-stepped` are
+caught as in the 2026-12-23 note.

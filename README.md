@@ -97,14 +97,14 @@ faster where that matters. Neither says anything about the hardware.
 | Side by side with the reference's recorded runs | 275 cases: 180 HuCards, 23 longer runs with sound, Covell's timing test, and 71 cases with a test device in a socket or a switch off its default | 275 of 275 identical on every frame: the CPU's bus log, the picture, the sound, the CPU's state. The same recordings pcengine-rust is checked against |
 | Idle-loop step on against off | every case run both ways, the whole machine state compared each frame | 275 of 275 identical; 191 of them take the step |
 | Save states | 18 games saved, loaded and continued; run-ahead | 18 of 18 |
-| Faults put in on purpose | 93 one-line faults, in the parent's code and in this fork's shortcuts | 90 caught, 3 missed (named above): the checks can fail |
-| `cargo test` | 71 tests, this README's example among them | the parent's unit tests and the fork's own invariants |
+| Faults put in on purpose | 94 one-line faults, in the parent's code and in this fork's shortcuts | 91 caught, 3 missed (named above): the checks can fail |
+| `cargo test` | 72 tests, this README's example among them | the parent's unit tests and the fork's own invariants |
 | Speed (`scripts/ab.sh`; the player's build in headless Chromium) | both sides built under three code layouts, timed in alternation on one pinned core, every picture and sample checksummed equal; in the browser, the build before and after | a change is kept only if it wins on every layout (one build can win by luck of where the linker puts code); the figures above |
 
-The identity checks were last run in full on 2026-12-23 at `e69c7e4` (`scripts/ladder.sh
---faults`, branch `carry-pce-raster`, WSL2 on the gaming PC): 71 tests passed, 275 of 275 cases
-identical to pcengine-python `1c17a20` (the parent's fresh reference traces), 18 of 18 save-state
-titles, 275 of 275 identical with the wait skip and without (191 skipped), 90 of 93 faults caught
+The identity checks were last run in full on 2026-12-24 at `1c2c735` (`scripts/ladder.sh
+--faults`, branch `carry-pce-line`, WSL2 on the gaming PC): 72 tests passed, 275 of 275 cases
+identical to pcengine-python `9556c49` (the parent's fresh reference traces), 18 of 18 save-state
+titles, 275 of 275 identical with the wait skip and without (191 skipped), 91 of 94 faults caught
 (the three named above missed). `fmt` and `clippy -D warnings` were clean in the precheck (this
 fork's ladder script does not run them). The recorded runs come from pcengine-rust's cache or the
 reference itself; continuous integration runs `cargo test` and Covell's test.

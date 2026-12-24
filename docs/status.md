@@ -10,6 +10,59 @@ miss). Since 2026-12-03 it also runs the wait skip's whole-state check (`scripts
 The "Status" and "Speed" sections that were in the README have the rest; since 2026-12-22 they
 are in [fast-manual.md](fast-manual.md).
 
+## Where it stands (2026-12-24, gate at `1c2c735` on branch `carry-pce-line`)
+
+Two kinds of claim, kept apart. The identity rows compare this fork with the reference's recorded
+runs (fresh traces of pcengine-python `9556c49` made by pcengine-rust's gate at the same pin, 277
+for 275 cases here) and with itself; they say the fork changes nothing visible, not that anything
+matches a console. The fork's branch `carry-pce-line` sits on `fixes2-2026-12-22` (`c2fb14f`;
+`main` `c9e2ce0`), carries the parent's work through huc6270-rust-fast `391f805` (huc6270-python
+`adadbe0`: the vertical blanking flag hangs from the display start, `vblank_lead` = 24 dots
+before it, early latch and latch in place of `stepped`) and huc6280-rust-fast `6d60d4c`
+(huc6280-python `1fcc0ed`: `CpuState.opcode` saved and restored, `halted = true` refused; the
+CPU's trace writer on top of that pin, `4d37cd7`, writes `opcode` into the reference's state
+schema), and pins pcengine-python `9556c49`.
+
+| Check | Command | Count | Commit, date |
+| --- | --- | --- | --- |
+| The pins | `Cargo.toml`, `scripts/fetch_pcenginepython.sh` | huc6280-rust-fast `6d60d4c`, huc6270-rust-fast `391f805` (branch `carry-pce-line`), pcengine-python `9556c49` | `1c2c735`, 2026-12-24 |
+| Format and lint | `cargo fmt --check`, `cargo clippy -D warnings` (stable), in the precheck | clean | `1c2c735`, 2026-12-24 |
+| Unit and document tests | `cargo test --release` in `scripts/ladder.sh` | 72 pass (the parent's 66, the fork's own 5, and the horizon test) | `1c2c735`, 2026-12-24 |
+| Side by side with the reference's recorded runs | `scripts/lockstep.py --reference-cache external/refcache` (in `scripts/ladder.sh`) | 275 of 275 cases identical; the reference at pcengine-python `9556c49` | `1c2c735`, 2026-12-24 |
+| Save states and run-ahead | in `scripts/ladder.sh` | 18 of 18 titles | `1c2c735`, 2026-12-24 |
+| Idle-loop step ("wait skip") on against off, whole state every frame | `scripts/skipcheck.py` | 275 of 275 identical, 191 of them skipped | `1c2c735`, 2026-12-24 |
+| Faults put in on purpose | `scripts/seeded_faults.py` | 91 caught, 3 missed: the three recorded blind spots | `1c2c735`, 2026-12-24 |
+| Speed against pcengine-rust, five titles, three code layouts | `scripts/ab.sh` | x4.624, x4.596, x4.728 (872 to 1108 frames a second against 195 to 239) | against pcengine-rust `26ea621`, 2026-11-19 |
+| Speed of the wait skip, five titles, three layouts | `ROUNDS=8 CPU=29 scripts/ab.sh` | x1.337, x1.358, x1.376; every title up on every layout | against `8e28b37`, 2026-12-03 |
+
+The identity rows are one run of `LIB=... SF2=... JOBS=8 nice -n 5 scripts/ladder.sh --faults`,
+2026-12-24 01:31:33-01:42:36 UTC (11 min 3 s wall) in WSL2 on the gaming PC (PyPy 3.11 for the
+reference, `ulimit -v 8388608`), exit 0 ("gate: PASS"). The reference traces were made by
+pcengine-rust's gate at `15d95af` (the same cases) and copied into `external/refcache` here (556
+files). This fork's ladder does not run fmt or clippy; the precheck at `1c2c735` was clean.
+Save-state format version 5: `Cpu.opcode` is saved (huc6280-rust-fast `6d60d4c`), and the VDC's
+state has `vblank_lead` and the `EarlyLatch` event (huc6270-rust-fast `391f805`).
+`BoardOptions.vblank_lead` (default 24) and `--vblank-lead N|mednafen` replace `vblank_dots`; the
+switch cases include `vblank_lead` 0, 8 and 26 and `timer-window-4` (the `timer-window-1` case
+changed no case under `adadbe0`: the probe card's timer read lands 3 master clocks after the
+timer's underflow; checked on the reference, windows 0, 4, 5, 6, 8, 10, 12 and 15 differ from 3,
+1 and 2 do not). `Board::horizon` and `wake` read `Vdc::next_event()` live, so the new
+`Event::EarlyLatch` and `Event::Vblank` places enter it with no cached time.
+`scripts/seeded_faults.py`: 94 faults (93 before): the parent's 70 (3 socket-5 faults not here)
+and the fork's 26 shortcuts, the new one `next-event-forgets-the-vblank` (`Sequencer::next_event`
+drops `Event::Vblank`; caught by rung 2 `covell`). No speed claim: no speed-code change; `ab.sh`
+not run.
+
+**Changed since that gate:** documentation only (the README, this file, `seeded-faults.md`).
+
+**Upstream and downstream.** The parent pcengine-rust is merged up to `d37a0fb` on this fork; the
+parent's `carry-pce-raster` (`952787e`) and `carry-pce-line` (`15d95af`) branches are not merged
+here. The core huc6280-rust-fast is pinned at `6d60d4c` (its trace writer `4d37cd7` is the
+branch's head); huc6270-rust-fast at `391f805` (`carry-pce-line`; `main` `4d27218`). play-pce, the
+browser player, builds this repository.
+
+**Branches.** `main` (`c9e2ce0`); `carry-pce-line` (`1c2c735` plus this documentation commit).
+
 ## Where it stands (2026-12-23, gate at `e69c7e4` on branch `carry-pce-raster`)
 
 Two kinds of claim, kept apart. The identity rows compare this fork with the reference's recorded
