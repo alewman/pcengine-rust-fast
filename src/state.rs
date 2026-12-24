@@ -28,7 +28,7 @@
 //!   reference's property.
 //! - **Devices behind a socket trait save themselves** (`sockets::DeviceState`): bytes out,
 //!   bytes in, and an identity. The reference reaches them by the same walk.
-//! - **The named switches**: the reference saves instance attributes (the VDC's `vblank_dots`,
+//! - **The named switches**: the reference saves instance attributes (the VDC's `vblank_lead`,
 //!   the DMA's `resume`) and so does this; its class attributes (the
 //!   PSG's switches, the timer's window) are not in a state there, and a loaded state keeps
 //!   the system's own here too, with the VCE's host-side `rgb_table`.
@@ -37,7 +37,7 @@
 //!   0.2.0). bincode names nothing: a body of an older version does not decode as the current
 //!   one, and the version check refuses it first, with the system untouched (tests/state.rs).
 //!   The reference's states of 0.2.0 do not load into its clean rewrite either (the sequencer's
-//!   state names are new); here versions 1 and 2 are refused. A converter
+//!   state names are new); here every earlier version is refused, not converted. A converter
 //!   would carry the old layouts of the CPU and the PSG for states nobody keeps (the crate has
 //!   no users who save yet); a state is for the build that made it.
 //! - **A snapshot pair** the reference does not have: `save_snapshot` / `load_snapshot`, the
@@ -68,9 +68,12 @@ pub const MAGIC: &[u8; 8] = b"PCERSTAT";
 /// window moved within `Timer`. 4 since 2026-12-23: the VDC's scroll is taken once a line and the
 /// raster compare hangs from the display's end (huc6270-rust-fast, huc6270-python ee7c482): the
 /// sequencer lost `rcr_compared` and gained `compare_owed` and `stepped`; the chip lost
-/// `bg_y_counter` and gained `byr_written`. A state of an earlier version is refused, not
-/// converted (see the module's notes).
-pub const VERSION: u32 = 4;
+/// `bg_y_counter` and gained `byr_written`. 5 since 2026-12-24: the VDC's blanking flag hangs
+/// from the display start (`vblank_lead` for `vblank_dots`; the sequencer lost `stepped` and
+/// gained the `EarlyLatch` event, huc6270-rust-fast, huc6270-python adadbe0), and the CPU's
+/// state gained `opcode` (huc6280-rust-fast, huc6280-python 1fcc0ed). A state of an earlier
+/// version is refused, not converted (see the module's notes).
+pub const VERSION: u32 = 5;
 
 /// huc6280-rust's `CpuState`, field for field (it does not derive serde).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -98,6 +101,8 @@ struct Cpu {
     skipped_poll: bool,
     /// huc6280-rust 0.2.0 (huc6280-python 0.4.0, its issue 0005)
     polled_irq_lines: Option<u8>,
+    /// huc6280-rust-fast (huc6280-python 1fcc0ed): the last instruction's opcode
+    opcode: u8,
 }
 
 impl From<CpuState> for Cpu {
@@ -125,6 +130,7 @@ impl From<CpuState> for Cpu {
             polled_non_maskable_interrupt: s.polled_non_maskable_interrupt,
             skipped_poll: s.skipped_poll,
             polled_irq_lines: s.polled_irq_lines, // saved
+            opcode: s.opcode,                     // saved
         }
     }
 }
@@ -154,6 +160,7 @@ impl From<&Cpu> for CpuState {
             polled_non_maskable_interrupt: s.polled_non_maskable_interrupt,
             skipped_poll: s.skipped_poll,
             polled_irq_lines: s.polled_irq_lines,
+            opcode: s.opcode,
         }
     }
 }

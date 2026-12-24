@@ -271,7 +271,7 @@ fn a_state_of_the_previous_format_is_refused() {
     system.run_frame();
     let error = refusal(&mut system, old);
     assert!(
-        error.contains("version 1, not 4"),
+        error.contains("version 1, not 5"),
         "unexpected refusal: {error}"
     );
 }
@@ -285,7 +285,22 @@ fn a_state_of_the_withdrawn_line_machine_is_refused() {
     system.run_frame();
     let error = refusal(&mut system, old);
     assert!(
-        error.contains("version 2, not 4"),
+        error.contains("version 2, not 5"),
+        "unexpected refusal: {error}"
+    );
+}
+
+/// A state of format version 4 (the raster compare and the scroll's place; the VDC before the
+/// blanking flag's move and the CPU before its `opcode`) is refused cleanly, not converted.
+#[test]
+fn a_state_of_version_4_is_refused() {
+    let mut system = system_with(rom(&program()), PC_ENGINE);
+    system.run_frame();
+    let mut state = save_state(&system);
+    state[8..12].copy_from_slice(&4u32.to_le_bytes());
+    let error = refusal(&mut system, &state);
+    assert!(
+        error.contains("version 4, not 5"),
         "unexpected refusal: {error}"
     );
 }

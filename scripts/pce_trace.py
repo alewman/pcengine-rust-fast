@@ -12,7 +12,7 @@ little-endian u16, then the dividers), the count and SHA-1 of the mixed audio
 ``target/release/pce-trace`` writes the same lines; ``scripts/lockstep.py`` compares them.
 
     pce_trace.py IMAGE --frames N [--machine pce|tg16] [--press BUTTONS@FRAME+HOLD ...]
-                 [--seed N] [--start-line N] [--start-offset N] [--vblank-dots N|none]
+                 [--seed N] [--start-line N] [--start-offset N] [--vblank-lead N|mednafen]
                  [--no-dma-resume] [--psg NAME=VALUE ...]
                  [--psg-variant NAME] [--timer-window N] [--no-bit2-lines] [--device NAME]
                  [--detail FRAME] --out FILE
@@ -251,7 +251,7 @@ def make(a: argparse.Namespace):
         power_on_seed=a.seed,
         start_line=a.start_line,
         start_offset=a.start_offset,
-        vblank_dots=None if a.vblank_dots == "none" else int(a.vblank_dots),
+        vblank_lead=0 if a.vblank_lead == "mednafen" else int(a.vblank_lead),
         dma_resumes=a.dma_resume,
     )
     if port is not None:
@@ -345,7 +345,7 @@ def main() -> int:
     p.add_argument("--seed", type=int)
     p.add_argument("--start-line", type=int, default=0)
     p.add_argument("--start-offset", type=int, default=0)
-    p.add_argument("--vblank-dots", default="-16")
+    p.add_argument("--vblank-lead", default="24")
     p.add_argument("--no-dma-resume", dest="dma_resume", action="store_false")
     p.add_argument("--psg", action="append", default=[], metavar="NAME=VALUE")
     p.add_argument("--psg-variant", choices=sorted(VARIANTS))

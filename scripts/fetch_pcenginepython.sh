@@ -16,15 +16,21 @@
 #   install the core from instead of the pyproject's GitHub pin (its own dependency,
 #   6502-python, still comes by the core's pin).
 set -euo pipefail
-# 1c17a20 (2026-12-23): the raster compare hangs from the display's end and the scroll is
-# taken in one step (docs/raster-line.md); huc6270-python pinned at ee7c482, its tests updated
-# (tests/test_vdc_timing.py), docs and the raster probe card. Over 4fd534c (socket 5's
-# `PortDevice.next_due()`) and 62d878c (its history reset 647de63, 2026-11-21, 03ac699's board,
-# the core's repin below, and the GPL clean-out and author-respect passes; src/ unchanged).
-COMMIT=1c17a203a8f3fe850ec01bad74dbb99e4b449590
-# 03d1247: huc6280-python's history reset 5cff9e8 (6ce348e's core) with 6502-python repinned;
-# the pin the reference's pyproject still names.
-CORE_COMMIT=03d1247660aeb50086240abd88ee2cb4b90f5d4e
+# 9556c49 (2026-12-23, line-2026-12-23): the vertical blanking flag hangs from the display
+# start (24 dots before it, `vblank_lead` for `vblank_dots`), the first display line's scroll is
+# right at every HDS (early latch and latch for `_stepped`), save states version 2 (the CPU's
+# `opcode`, huc6280-python 1fcc0ed; a refused CPU part raises StateError; state.MOVED gone), the
+# pins under it (huc6270-python adadbe0, huc6280-python 1fcc0ed), the lockstep's power-on colour
+# table written anew and the Barbarian ST study in docs (no core change in it). Over 1c17a20
+# (the raster compare hangs from the display's end and the scroll is taken in one step),
+# over 4fd534c (socket 5's `PortDevice.next_due()`) and 62d878c (its history reset 647de63,
+# 2026-11-21, 03ac699's board, the core's repin below, and the GPL clean-out and
+# author-respect passes; src/ unchanged).
+COMMIT=9556c49021a2015a65f2f16a9f97594727785d31
+# 1fcc0ed: huc6280-python's CPUState.opcode and refusal of halted=True (2026-12-23), the pin
+# the reference's pyproject names; over 03d1247 (its history reset 5cff9e8, 6ce348e's core, with
+# 6502-python repinned).
+CORE_COMMIT=1fcc0edcdf9f694ee98f8efa55506660d95a2baa
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DEST=${1:-"$ROOT/external/pcengine-python"}
 SOURCE=${2:-https://github.com/alewman/pcengine-python.git}

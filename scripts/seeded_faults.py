@@ -498,6 +498,14 @@ FAULTS = {
         "        self.events.iter().find(|e| e.2 != Event::Raster).map(|e| e.0)",
         "the VDC's next event leaves out the sequence's raster event",
     ),
+    # the blanking flag's new place (huc6270-python adadbe0): it reaches the CPU through the
+    # VDC's next event and the board's horizon; the horizon and the wait skip park the CPU until it
+    "next-event-forgets-the-vblank": (
+        "vdc/sequencer.rs",
+        "        self.events.first().map(|e| e.0)",
+        "        self.events.iter().find(|e| e.2 != Event::Vblank).map(|e| e.0)",
+        "the VDC's next event leaves out the sequence's vblank event (the flag's new place)",
+    ),
     "advance-waits-past-the-horizon": (
         "board.rs",
         "        if self.mclk < self.wake {\n            return;\n        }\n        self.advance_events(pins);",

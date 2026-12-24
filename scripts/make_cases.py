@@ -175,9 +175,9 @@ def main() -> int:
         ("seed", "--seed 1234"),
         ("start-line", "--start-line 260"),
         ("start-offset", "--start-offset 500"),
-        ("vblank-none", "--vblank-dots none"),
-        ("vblank-0", "--vblank-dots 0"),
-        ("vblank-18", "--vblank-dots -18"),  # the best fit to Covell's photographs
+        ("vblank-0", "--vblank-lead 0"),  # the flag at the display start (MAME's place)
+        ("vblank-8", "--vblank-lead 8"),
+        ("vblank-26", "--vblank-lead 26"),  # the best fit to Covell's photographs
         ("no-dma-resume", "--no-dma-resume"),
         ("timer-window-0", "--timer-window 0"),
         ("timer-window-1", "--timer-window 1"),

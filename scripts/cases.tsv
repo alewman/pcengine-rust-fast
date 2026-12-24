@@ -224,9 +224,9 @@ mach-tg16-probe	120	$PROBE	--machine tg16
 sw-seed-probe	120	$PROBE	--seed 1234
 sw-start-line-probe	120	$PROBE	--start-line 260
 sw-start-offset-probe	120	$PROBE	--start-offset 500
-sw-vblank-none-probe	120	$PROBE	--vblank-dots none
-sw-vblank-0-probe	120	$PROBE	--vblank-dots 0
-sw-vblank-18-probe	120	$PROBE	--vblank-dots -18
+sw-vblank-0-probe	120	$PROBE	--vblank-lead 0
+sw-vblank-8-probe	120	$PROBE	--vblank-lead 8
+sw-vblank-26-probe	120	$PROBE	--vblank-lead 26
 sw-no-dma-resume-probe	120	$PROBE	--no-dma-resume
 sw-timer-window-0-probe	120	$PROBE	--timer-window 0
 sw-timer-window-1-probe	120	$PROBE	--timer-window 1
@@ -250,9 +250,9 @@ sw-psg-noise_free_running-probe	120	$PROBE	--psg noise_free_running=false
 sw-seed-bonk	300	$LIB/Bonk's Adventure (USA).7z	--machine tg16 --seed 1234 --press run@200+10
 sw-start-line-bonk	300	$LIB/Bonk's Adventure (USA).7z	--machine tg16 --start-line 260 --press run@200+10
 sw-start-offset-bonk	300	$LIB/Bonk's Adventure (USA).7z	--machine tg16 --start-offset 500 --press run@200+10
-sw-vblank-none-bonk	300	$LIB/Bonk's Adventure (USA).7z	--machine tg16 --vblank-dots none --press run@200+10
-sw-vblank-0-bonk	300	$LIB/Bonk's Adventure (USA).7z	--machine tg16 --vblank-dots 0 --press run@200+10
-sw-vblank-18-bonk	300	$LIB/Bonk's Adventure (USA).7z	--machine tg16 --vblank-dots -18 --press run@200+10
+sw-vblank-0-bonk	300	$LIB/Bonk's Adventure (USA).7z	--machine tg16 --vblank-lead 0 --press run@200+10
+sw-vblank-8-bonk	300	$LIB/Bonk's Adventure (USA).7z	--machine tg16 --vblank-lead 8 --press run@200+10
+sw-vblank-26-bonk	300	$LIB/Bonk's Adventure (USA).7z	--machine tg16 --vblank-lead 26 --press run@200+10
 sw-no-dma-resume-bonk	300	$LIB/Bonk's Adventure (USA).7z	--machine tg16 --no-dma-resume --press run@200+10
 sw-timer-window-0-bonk	300	$LIB/Bonk's Adventure (USA).7z	--machine tg16 --timer-window 0 --press run@200+10
 sw-timer-window-1-bonk	300	$LIB/Bonk's Adventure (USA).7z	--machine tg16 --timer-window 1 --press run@200+10

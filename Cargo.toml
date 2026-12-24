@@ -21,12 +21,12 @@ name = "pcengine_rust"
 # (pushed 2026-11-20; by path from a sibling clone before that). To build against a local
 # checkout of the core instead, without editing this file:
 #   cargo build --config 'patch."https://github.com/alewman/huc6280-rust-fast".huc6280-rust-fast.path="../huc6280-rust-fast"'
-huc6280 = { package = "huc6280-rust-fast", git = "https://github.com/alewman/huc6280-rust-fast", rev = "b9294eb8dcafb59b1d94571214588c8ee0bb88b8" }  # b9294eb: its history reset (2026-11-21, 73f0829's core) with huc6280-rust 4e6747d merged (2026-12-02; no code change)
+huc6280 = { package = "huc6280-rust-fast", git = "https://github.com/alewman/huc6280-rust-fast", rev = "6d60d4c55c9d6115a285b4e152c8c8b5e5a70ae9" }  # 6d60d4c: CPUState keeps the opcode and refuses halted=True (huc6280-python 1fcc0ed), over b9294eb (its history reset with huc6280-rust 4e6747d merged)
 # The VDC: huc6270-rust-fast (crate huc6270), the fork of huc6270-rust carrying the VDC changes
 # this fork kept in its own src/vdc/ until 2026-12-07, when the HuC6270 became its own core. By
 # git revision on GitHub; until it is pushed, cargo fetches it from the sibling clone with
 # ../pcengine-rust/scratch/local-github.env sourced (the pin as written).
-huc6270 = { package = "huc6270-rust-fast", git = "https://github.com/alewman/huc6270-rust-fast", rev = "64889ab7e55a312a6301a5cdcb04020fef742358" }  # 64889ab: the fork of huc6270-rust c9370fc plus the raster compare and the scroll's place (huc6270-python ee7c482)
+huc6270 = { package = "huc6270-rust-fast", git = "https://github.com/alewman/huc6270-rust-fast", rev = "391f8055fb52ee13bfcb8b61480399d7d135ca49" }  # 391f805: the fork of huc6270-rust c9370fc plus the raster compare, the scroll's place and the blanking flag's from the display start (huc6270-python ee7c482..adadbe0)
 # Save states (src/state.rs) and the card's identity in them.
 serde = { version = "1", features = ["derive"] }
 bincode = "1.3"

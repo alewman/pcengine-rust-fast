@@ -179,7 +179,7 @@ pub struct Setup {
     pub seed: Option<i64>,
     pub start_line: i64,
     pub start_offset: i64,
-    pub vblank_dots: Option<i64>,
+    pub vblank_lead: i64,
     pub dma_resumes: bool,
     pub psg: crate::psg::PsgSwitches,
     pub timer_window: i64,
@@ -195,7 +195,7 @@ pub struct Setup {
 
 impl Setup {
     /// `IMAGE [--machine pce|tg16] [--frames N] [--press SPEC]... [--seed N] [--start-line N]
-    /// [--start-offset N] [--vblank-dots N|none] [--no-dma-resume]
+    /// [--start-offset N] [--vblank-lead N|mednafen] [--no-dma-resume]
     /// [--psg NAME=VALUE]... [--psg-variant NAME] [--timer-window N] [--no-bit2-lines]
     /// [--device NAME] [--detail FRAME] [--out FILE]`
     /// The reference's defaults around a card image.
@@ -208,7 +208,7 @@ impl Setup {
             seed: None,
             start_line: 0,
             start_offset: 0,
-            vblank_dots: Some(-16),
+            vblank_lead: crate::vdc::VBLANK_LEAD,
             dma_resumes: true,
             psg: crate::psg::PsgSwitches::default(),
             timer_window: 3,
@@ -236,13 +236,9 @@ impl Setup {
                 "--seed" => setup.seed = Some(number(value()?)?),
                 "--start-line" => setup.start_line = number(value()?)?,
                 "--start-offset" => setup.start_offset = number(value()?)?,
-                "--vblank-dots" => {
+                "--vblank-lead" => {
                     let text = value()?;
-                    setup.vblank_dots = if text == "none" {
-                        None
-                    } else {
-                        Some(number(text)?)
-                    };
+                    setup.vblank_lead = if text == "mednafen" { 0 } else { number(text)? };
                 }
                 "--no-dma-resume" => setup.dma_resumes = false,
                 "--psg-variant" => {
@@ -330,7 +326,7 @@ impl Setup {
             power_on_seed: self.seed,
             start_line: self.start_line,
             start_offset: self.start_offset,
-            vblank_dots: self.vblank_dots,
+            vblank_lead: self.vblank_lead,
             dma_resumes: self.dma_resumes,
             psg: self.psg,
             timer_underflow_window_mclk: self.timer_window,

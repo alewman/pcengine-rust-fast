@@ -75,9 +75,9 @@ pub struct BoardOptions {
     /// The raster line at time zero (U1: the real power-up phase is not published).
     pub start_line: i64,
     pub start_offset: i64,
-    /// U19: see `vdc::sequencer::Sequencer::vblank_dots` (default `Some(-16)`; `None` is the
-    /// display start of the line).
-    pub vblank_dots: Option<i64>,
+    /// U19: the vertical blanking flag, dots before the display start that the line's own HDS
+    /// gives (default 24; 0 is the display start itself). See `vdc::sequencer::VBLANK_LEAD`.
+    pub vblank_lead: i64,
     /// C7: see vdc/dma.rs.
     pub dma_resumes: bool,
     /// The PSG's switches (class attributes of the reference's `Psg`).
@@ -97,7 +97,7 @@ impl Default for BoardOptions {
             power_on_seed: None,
             start_line: 0,
             start_offset: 0,
-            vblank_dots: Some(-16),
+            vblank_lead: crate::vdc::VBLANK_LEAD,
             dma_resumes: true,
             psg: PsgSwitches::default(),
             timer_underflow_window_mclk: 3,
@@ -190,7 +190,7 @@ impl Board {
                     ..VdcOptions::default()
                 };
                 let mut vdc =
-                    Vdc::with_options(power_on, options.vblank_dots, options.dma_resumes, geometry);
+                    Vdc::with_options(power_on, options.vblank_lead, options.dma_resumes, geometry);
                 vdc.serve = true; // the reference's `serve=self._serve_vram`
                 vdc
             })
