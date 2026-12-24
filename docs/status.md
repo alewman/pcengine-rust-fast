@@ -35,23 +35,21 @@ schema), and pins pcengine-python `9556c49`.
 | Speed against pcengine-rust, five titles, three code layouts | `scripts/ab.sh` | x4.624, x4.596, x4.728 (872 to 1108 frames a second against 195 to 239) | against pcengine-rust `26ea621`, 2026-11-19 |
 | Speed of the wait skip, five titles, three layouts | `ROUNDS=8 CPU=29 scripts/ab.sh` | x1.337, x1.358, x1.376; every title up on every layout | against `8e28b37`, 2026-12-03 |
 
-The identity rows are one run of `LIB=... SF2=... JOBS=8 nice -n 5 scripts/ladder.sh --faults`,
-2026-12-24 01:31:33-01:42:36 UTC (11 min 3 s wall) in WSL2 on the gaming PC (PyPy 3.11 for the
-reference, `ulimit -v 8388608`), exit 0 ("gate: PASS"). The reference traces were made by
-pcengine-rust's gate at `15d95af` (the same cases) and copied into `external/refcache` here (556
-files). This fork's ladder does not run fmt or clippy; the precheck at `1c2c735` was clean.
-Save-state format version 5: `Cpu.opcode` is saved (huc6280-rust-fast `6d60d4c`), and the VDC's
-state has `vblank_lead` and the `EarlyLatch` event (huc6270-rust-fast `391f805`).
-`BoardOptions.vblank_lead` (default 24) and `--vblank-lead N|mednafen` replace `vblank_dots`; the
-switch cases include `vblank_lead` 0, 8 and 26 and `timer-window-4` (the `timer-window-1` case
-changed no case under `adadbe0`: the probe card's timer read lands 3 master clocks after the
-timer's underflow; checked on the reference, windows 0, 4, 5, 6, 8, 10, 12 and 15 differ from 3,
-1 and 2 do not). `Board::horizon` and `wake` read `Vdc::next_event()` live, so the new
-`Event::EarlyLatch` and `Event::Vblank` places enter it with no cached time.
-`scripts/seeded_faults.py`: 94 faults (93 before): the parent's 70 (3 socket-5 faults not here)
-and the fork's 26 shortcuts, the new one `next-event-forgets-the-vblank` (`Sequencer::next_event`
-drops `Event::Vblank`; caught by rung 2 `covell`). No speed claim: no speed-code change; `ab.sh`
-not run.
+The identity rows are `scripts/ladder.sh --faults` on 2026-12-24, on two machines, each with
+the reference traces that pcengine-rust's gate made there (the same cases), with the same
+counts; in the second run the faults ran apart from the other steps. This fork's ladder does
+not run fmt or clippy; the precheck at `1c2c735` was clean. Save-state format version 5:
+`Cpu.opcode` is saved (huc6280-rust-fast `6d60d4c`), and the VDC's state has `vblank_lead` and
+the `EarlyLatch` event (huc6270-rust-fast `391f805`). `BoardOptions.vblank_lead` (default 24)
+and `--vblank-lead N|mednafen` replace `vblank_dots`; the switch cases include `vblank_lead` 0,
+8 and 26 and `timer-window-4` (the `timer-window-1` case changed no case under `adadbe0`: the
+probe card's timer read lands 3 master clocks after the timer's underflow; checked on the
+reference, windows 0, 4, 5, 6, 8, 10, 12 and 15 differ from 3, 1 and 2 do not).
+`Board::horizon` and `wake` read `Vdc::next_event()` live, so the new `Event::EarlyLatch` and
+`Event::Vblank` places enter it with no cached time. `scripts/seeded_faults.py`: 94 faults (93
+before): the parent's 70 (3 socket-5 faults not here) and the fork's 26 shortcuts, the new one
+`next-event-forgets-the-vblank` (`Sequencer::next_event` drops `Event::Vblank`; caught by rung
+2 `covell`). No speed claim: no speed-code change; `ab.sh` not run.
 
 **Changed since that gate:** documentation only (the README, this file, `seeded-faults.md`).
 
@@ -85,16 +83,14 @@ taken once a line 34 dots before the display start) and pins pcengine-python `1c
 | Speed against pcengine-rust, five titles, three code layouts | `scripts/ab.sh` | x4.624, x4.596, x4.728 (872 to 1108 frames a second against 195 to 239) | against pcengine-rust `26ea621`, 2026-11-19 |
 | Speed of the wait skip, five titles, three layouts | `ROUNDS=8 CPU=29 scripts/ab.sh` | x1.337, x1.358, x1.376; every title up on every layout | against `8e28b37`, 2026-12-03 |
 
-The identity rows are one run of `LIB=... SF2=... JOBS=8 nice -n 5 scripts/ladder.sh --faults`,
-2026-12-23 19:05:08-19:16:09 UTC (11 min 1 s wall; job-budget 660.83 s, peak 625.1 MiB, oom_kill
-0) in WSL2 on the gaming PC (PyPy 3.11 for the reference, `ulimit -v 8388608`), exit 0 ("gate:
-PASS"). A first full run at `2fe1dfb` (18:52:23-19:04:00 UTC) passed every rung but rung 7,
-which missed one fault of its own, the new `advance-waits-past-the-horizon` (a cycle ending
-exactly on the event horizon must run the event due there): `src/board.rs` gained the unit test
-`board::tests::a_cycle_that_ends_on_the_horizon_runs_the_event_due_there` (71 tests now) and the
-gate was re-run on `e69c7e4`. Save-state format version 4 (the VDC's Sequencer and scroll state
-changed shape); `tests/state.rs`'s old-format refusals name version 4. The reference side's
-`scripts/pce_trace.py` and `scripts/reference_notes.py` import `VARIANTS`/`Psg` from
+The identity rows are one run of `scripts/ladder.sh --faults`, 2026-12-23. A first full run at
+`2fe1dfb` passed every rung but rung 7, which missed one fault of its own, the new
+`advance-waits-past-the-horizon` (a cycle ending exactly on the event horizon must run the
+event due there): `src/board.rs` gained the unit test
+`board::tests::a_cycle_that_ends_on_the_horizon_runs_the_event_due_there` (71 tests now) and
+the gate was re-run on `e69c7e4`. Save-state format version 4 (the VDC's Sequencer and scroll
+state changed shape); `tests/state.rs`'s old-format refusals name version 4. The reference
+side's `scripts/pce_trace.py` and `scripts/reference_notes.py` import `VARIANTS`/`Psg` from
 `huc6280_psg_python` (pcengine-python `9914ccb` moved the PSG to its own core, pinned `9e75523`
 by `1c17a20`). `scripts/seeded_faults.py`: 93 faults (89 before): the parent's 70 (3 socket-5
 faults not here) and the fork's 26 (17 shortcuts + 6 wait-skip + 3 new item-8 faults:

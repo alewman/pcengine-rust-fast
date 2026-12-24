@@ -102,13 +102,13 @@ faster where that matters. Neither says anything about the hardware.
 | Speed (`scripts/ab.sh`; the player's build in headless Chromium) | both sides built under three code layouts, timed in alternation on one pinned core, every picture and sample checksummed equal; in the browser, the build before and after | a change is kept only if it wins on every layout (one build can win by luck of where the linker puts code); the figures above |
 
 The identity checks were last run in full on 2026-12-24 at `1c2c735` (`scripts/ladder.sh
---faults`, branch `carry-pce-line`, WSL2 on the gaming PC): 72 tests passed, 275 of 275 cases
-identical to pcengine-python `9556c49` (the parent's fresh reference traces), 18 of 18 save-state
-titles, 275 of 275 identical with the wait skip and without (191 skipped), 91 of 94 faults caught
-(the three named above missed). `fmt` and `clippy -D warnings` were clean in the precheck (this
-fork's ladder script does not run them). The recorded runs come from pcengine-rust's cache or the
-reference itself; continuous integration runs `cargo test` and Covell's test.
-[docs/status.md](docs/status.md) has the rest.
+--faults`, branch `carry-pce-line`), on two machines: 72 tests passed, 275 of 275 cases
+identical to pcengine-python `9556c49` (the parent's fresh reference traces), 18 of 18
+save-state titles, 275 of 275 identical with the wait skip and without (191 skipped), 91 of 94
+faults caught (the three named above missed). `fmt` and `clippy -D warnings` were clean in the
+precheck (this fork's ladder script does not run them). The recorded runs come from
+pcengine-rust's cache or the reference itself; continuous integration runs `cargo test` and
+Covell's test. [docs/status.md](docs/status.md) has the rest.
 
 ```console
 cargo test --release               # the unit tests and this README's example: needs no game

@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT
 # The fork's gate: every change must leave this board identical to pcengine-rust.
 # cargo test, every lockstep case against the reference traces (external/refcache:
-# pcengine-rust's, which are pcengine-python's at 62d878c on all 275 cases), then the save-state
+# pcengine-rust's, made from the pcengine-python commit that fetch_pcenginepython.sh pins),
+# then the save-state
 # round trip and the run-ahead pass on the 18 picture-gate titles (rung 6), then the wait skip's
 # whole-state check on every case (scripts/skipcheck.py, 2026-12-03). `--faults` adds the
 # seeded faults (rung 7, several minutes). At most 8 processes, niced.

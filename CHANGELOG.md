@@ -20,6 +20,16 @@ Not on crates.io; pin a commit (README).
   `next-event-forgets-the-vblank` proves the horizon sees it. No speed claim: no speed-code
   change.
 
+### The raster compare and the scroll's place in the line (2026-12-23, behaviour)
+
+- Carried from huc6270-python `ee7c482` through huc6270-rust-fast `64889ab`: the raster counter is
+  compared 15 dots before the display width ends (it was: as the horizontal sync falls), and the
+  scroll is taken once a line, 34 dots before the display start, BYR's count, BXR and CR's layer
+  bits together (it was: 16 dots before, counted at the line step). OBSERVED on two emulators run
+  as closed boxes, the numbers FITTED to one of them; no console measurement
+  (pcengine-python's docs/raster-line.md). The reference is pcengine-python `1c17a20`.
+- **Save states: format version 4.** The video chip's fields changed; versions 1 to 3 are refused.
+
 ### The wait skip (2026-12-03)
 
 - `System::run_frame` moves the CPU through a waiting loop (reads of work RAM and this crate's
