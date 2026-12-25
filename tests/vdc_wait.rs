@@ -183,8 +183,10 @@ fn a_decode_made_again_after_a_wait_does_not_repeat_the_accesses_made_before_it(
         0xA9, 0x00, 0x8D, 0x02, 0x00, 0x8D, 0x03, 0x00, // MWR 0: CPU slots
         0x03, 0x00, 0x13, 0x00, 0x23, 0x00, // both: MAWR 0
         0x03, 0x02, // both: select VWR
-        0x13, 0x11, 0x23, 0x22, // loop: ST1 #$11; ST2 #$22
-        0x80, 0xFA, // BRA loop
+        0x13, 0x11, // both: ST1 #$11 (the low byte waits on VDC 2 under the sprite-fetch rule,
+                    // so in the loop the repeated write would be a low byte stored again)
+        0x23, 0x22, // loop: ST2 #$22 (the high byte: MAWR advances on both VDCs)
+        0x80, 0xFC, // BRA loop
     ];
     let mut image = vec![0xEA; 0x2000];
     image[..code.len()].copy_from_slice(code);
