@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shlex
 import statistics
 import subprocess
 import sys
@@ -54,7 +55,10 @@ LINE = re.compile(r"([\d.]+) frames/s, check ([0-9A-F]{8})")
 
 
 def image(name: str, archive: str) -> Path:
+    src = Path(archive)
     out = ROOT / "scratch" / "bench" / (re.sub(r"[^A-Za-z0-9]+", "_", name) + ".pce")
+    if src.suffix.lower() == ".pce":
+        return src
     if not out.is_file():
         out.parent.mkdir(parents=True, exist_ok=True)
         with out.open("wb") as handle:
@@ -84,8 +88,16 @@ def main() -> int:
                         help="compare builds that compute different things (each must agree with itself): "
                         "a merge that changed the board's behaviour, measured against the build before it")
     parser.add_argument("--extra", default="", help="more pce-bench arguments for every title (--device lockstep-port)")
+    parser.add_argument("--card", action="append", default=[], metavar="NAME=IMAGE[|ARGS]",
+                        help="add a card to time: IMAGE (a .pce, .7z or .zip), optional pce-bench ARGS after |")
     args = parser.parse_args()
-    titles = [(n, a, [*x, *args.extra.split()]) for n, a, x in TITLES if not args.only or re.search(args.only, n)]
+    extra_titles = []
+    for spec in args.card:
+        name, rest = spec.split("=", 1)
+        image_path, _, extra = rest.partition("|")
+        extra_titles.append((name, image_path, shlex.split(extra)))
+    titles = [(n, a, [*x, *args.extra.split()]) for n, a, x in [*TITLES, *extra_titles]
+              if not args.only or re.search(args.only, n)]
     if args.fps or args.b is None:
         for name, archive, extra in titles:
             card = image(name, archive)
