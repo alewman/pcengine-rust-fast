@@ -57,3 +57,16 @@ as in pcengine-rust: `vblank_lead` for `vblank_dots`, the save state's `Cpu.opco
 huc6270-python `adadbe0`), version 5; the fork's shortcuts are unchanged.
 `scripts/fetch_pcenginepython.sh` pins `9556c49`. No emulator source was opened; the cores
 remain huc6280-rust-fast and huc6270-rust-fast (clean).
+
+## Note, 2026-12-25: the CPU waits while sprites are fetched
+
+`src/board.rs` (a comment only: the wait may be the sprite fetch's end), `tests/vdc_wait.rs`
+(the new test and the two-VDC decode test's ST2 loop), `scripts/fetch_pcenginepython.sh`,
+`scripts/seeded_faults.py` and `scripts/ab.py` (`--card`) carry pcengine-python `a7d14f9`
+(huc6270-python `49ea495`: pcengine-python `docs/sprite-fetch.md`) through huc6270-rust-fast
+`0f618bf`; huc6280-rust-fast stays `6d60d4c`. What the rule rests on is the parent's: DOC for
+the slots (Hudson's manual, MWR table (b), 2.4.1 (6)); OBSERVED on Mesen2 for the wait and its
+start; Beetle PCE has no such wait; HYPOTHESIS for SB read at the access; no console has judged
+it. The fork's `chip.rs` (`earlier`, `holding`, `next_event`, `catch_up`,
+`render_line`/`row_into`, `drawn_row`) is kept. No emulator source was opened; the cores remain
+huc6280-rust-fast and huc6270-rust-fast (clean). Saved state format version 5 is unchanged.

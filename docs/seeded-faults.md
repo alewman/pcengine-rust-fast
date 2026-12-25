@@ -277,3 +277,12 @@ not merged `8cd7a58`). The new `next-event-forgets-the-vblank` (`Sequencer::next
 `Event::Vblank`) is caught by rung 2 (`covell`); the fork's three item-8 faults and the updated
 `scroll-taken-one-dot-late`, `raster-compare-one-dot-late` and `scroll-counter-not-stepped` are
 caught as in the 2026-12-23 note.
+
+**2026-12-25 (the sprite fetch's carry, pcengine-python `a7d14f9`): 95 faults, 92 caught, 3
+missed.** The 67 faults shared with pcengine-rust (64 caught; the same three blind spots
+missed) and the fork's 28 (the 27 before, the 6 wait-skip among them, and the new
+`horizon-forgets-the-pending-word`, which leaves a VDC's next event out of the horizon while a
+word is pending and is caught by rung 5 `sock-path-rtype`). The parent's two VDC anchors changed
+and its two-VDC decode test writes ST2 in the loop, as pcengine-rust's docs/seeded-faults.md
+records; `decode-again-repeats-accesses` is caught by `cargo test` again. No name joined the
+three recorded blind spots, and none of them was caught.

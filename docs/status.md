@@ -10,6 +10,67 @@ miss). Since 2026-12-03 it also runs the wait skip's whole-state check (`scripts
 The "Status" and "Speed" sections that were in the README have the rest; since 2026-12-22 they
 are in [fast-manual.md](fast-manual.md).
 
+## Where it stands (2026-12-25, gate at `589c200` on branch `carry-pce-sprite`)
+
+Two kinds of claim, kept apart. The identity rows compare this fork with the reference's recorded
+runs (the parent's fresh traces of pcengine-python `a7d14f9`: 277 for 275 cases here) and with
+itself; they say the fork changes nothing visible, not that anything matches a console. The
+fork's branch `carry-pce-sprite` sits on `main` (`041c037`) and carries the parent
+pcengine-rust's sprite-fetch carry (`520620c`; `main` `74bb591`): huc6270-python `49ea495`
+through huc6270-rust-fast `0f618bf`, and pcengine-python `a7d14f9`; huc6280-rust-fast stays
+`6d60d4c`. The fork's `chip.rs` own code is kept (`earlier`, `holding`, `next_event`,
+`catch_up`, `render_line`/`row_into`, `drawn_row`). What the rule rests on, as in the parent:
+DOC for the slots (Hudson's manual, MWR table (b), 2.4.1 (6)); OBSERVED on Mesen2 for the wait
+and its start; Beetle PCE has no such wait; HYPOTHESIS for SB read at the access; no console
+has judged it.
+
+| Check | Command | Count | Commit, date |
+| --- | --- | --- | --- |
+| The pins | `Cargo.toml`, `scripts/fetch_pcenginepython.sh` | huc6280-rust-fast `6d60d4c` (merged on `main`), huc6270-rust-fast `0f618bf` (merged on `main`), pcengine-python `a7d14f9` | `589c200`, 2026-12-25 |
+| Format and lint | `cargo fmt --check`, `cargo clippy -D warnings` (stable), in the precheck | clean | `589c200`, 2026-12-25 |
+| Unit and document tests | `cargo test --release` in `scripts/ladder.sh` | 73 pass (the parent's 66, the fork's own 5, the horizon test, and the new VDC wait test) | `589c200`, 2026-12-25 |
+| Side by side with the reference's recorded runs | `scripts/lockstep.py --reference-cache external/refcache` (in `scripts/ladder.sh`) | 275 of 275 cases identical; the reference at pcengine-python `a7d14f9`, the parent's fresh traces | `589c200`, 2026-12-25 |
+| Save states and run-ahead | in `scripts/ladder.sh` | 18 of 18 titles | `589c200`, 2026-12-25 |
+| Idle-loop step ("wait skip") on against off, whole state every frame | `scripts/skipcheck.py` | 275 of 275 identical, 191 of them skipped | `589c200`, 2026-12-25 |
+| Faults put in on purpose | `scripts/seeded_faults.py` | 95 faults: 92 caught, 3 missed: the three recorded blind spots | `589c200`, 2026-12-25 |
+| Speed on three cards against the build before this carry, three code layouts | `ROUNDS=8 CPU=6 scripts/ab.sh` | overall x1.060, x0.998, x1.008 (per title mixed; table below) | `589c200`, 2026-12-25 |
+
+The identity rows are `scripts/ladder.sh --faults` on 2026-12-25 19:14:12-19:28:35Z, with `JOBS=8`, the reference
+traces from the parent's gate (`a7d14f9`) and `external/refcache` copied from it. `fmt` and
+`clippy -D warnings` were clean in the precheck (this fork's ladder script does not run them).
+Saved-state format version 5 is unchanged (no field is new). No behaviour change in the
+board's `src/` (a comment on `serve_vram`): `horizon` reads each VDC's `next_event()` live,
+which carries a pending word's commit in the blanking, and the wait skip is unchanged
+(`skipcheck.py` clean on all 275 cases). New test
+`a_mawr_low_byte_waits_for_the_sprite_fetch_through_the_board` in `tests/vdc_wait.rs`; the
+two-VDC decode test now writes `ST1 #$11` once before its loop and `ST2 #$22` in it, because
+under the rule a write to VWR's low byte waits too and the old loop left the fault
+`decode-again-repeats-accesses` MISSED (it is caught again by `cargo test`). Seeded faults:
+95 (the parent's 67 shared faults with the parent's two VDC anchors updated, its decode test
+fix, and the fork's 28 including the new `horizon-forgets-the-pending-word`, which leaves a
+VDC's next event out of the horizon while a word is pending and is caught by rung 5
+`sock-path-rtype`); the three recorded blind spots are still missed, no name added.
+
+**Speed** (`scripts/ab.sh <old 041c037> <new 589c200> --behaviour-changed`, 8 rounds a side,
+one pinned core, three layouts; the write-heavy cards compute different clocks under the rule,
+so `--behaviour-changed`; load 8.17-12.67 on a shared machine):
+
+| Card | default | nf5 | nf6 |
+| --- | --- | --- | --- |
+| Barbarian (World) (Atari ST) | x0.977 (1724.7 -> 1685.6 fps) | x1.049 (1563.7 -> 1639.6) | x1.073 (1570.8 -> 1685.5) |
+| Super Star Soldier (USA) | x1.036 (1792.9 -> 1857.9) | x0.955 (1785.9 -> 1704.7) | x0.981 (1785.9 -> 1752.1) |
+| Bomberman '94 (Japan) (no wait) | x1.178 (2831.3 -> 3334.0) | x0.994 (3091.8 -> 3072.4) | x0.974 (2961.0 -> 2884.6) |
+| overall (geometric mean) | x1.060 | x0.998 | x1.008 |
+
+The no-wait card moved from x0.974 to x1.178 across layouts, so the per-title losses and gains
+of this run are within its noise: no consistent gain or loss is claimed; the rule stays
+whatever the number. `scripts/ab.py` gained `--card NAME=IMAGE[|ARGS]` for these three cards.
+24 cards run 600 frames with no input: 24 of 24 master clocks at frame 600 equal to
+pcengine-python `a7d14f9`.
+
+**Branches.** `main` (`041c037`); `carry-pce-sprite` (`589c200` plus this documentation commit).
+Nothing pushed.
+
 ## Where it stands (2026-12-24, gate at `1c2c735` on branch `carry-pce-line`)
 
 Two kinds of claim, kept apart. The identity rows compare this fork with the reference's recorded

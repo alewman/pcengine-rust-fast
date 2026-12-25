@@ -5,6 +5,26 @@ Not on crates.io; pin a commit (README).
 
 ## Unreleased
 
+### The CPU's wait while the next line's sprites are fetched (2026-12-25, behaviour)
+
+- Carried from pcengine-rust `520620c` (huc6270-python `49ea495` through huc6270-rust-fast
+  `0f618bf`; pcengine-python `a7d14f9`): in the blanking before a display line the sprite
+  pattern fetch takes the VRAM from the display's end, and while a word is pending either byte
+  of MAWR, MARR and VWR holds the CPU. OBSERVED on Mesen2 for the wait and its start; DOC for
+  the slots; Beetle PCE has no such wait; no console has judged it (pcengine-python
+  docs/sprite-fetch.md). The board's own code is unchanged (a comment on serve_vram): the
+  horizon reads `vdc.next_event()` live, which carries a pending word's commit in the
+  blanking, and the wait skip is unchanged (`skipcheck.py` clean on 275 cases). VDC pin
+  `391f805` -> `0f618bf`; huc6280-rust-fast stays `6d60d4c`; saved state version 5 unchanged.
+  New test `a_mawr_low_byte_waits_for_the_sprite_fetch_through_the_board`; the two-VDC decode
+  test writes ST2 in its loop and catches `decode-again-repeats-accesses` again; seeded faults
+  95 (92 caught, 3 recorded blind spots missed), including the new
+  `horizon-forgets-the-pending-word` (caught by rung 5 `sock-path-rtype`). Speed on three cards
+  against the build before (Barbarian ST, Super Star Soldier, Bomberman '94), three layouts:
+  overall x1.060, x0.998, x1.008; per-title results mixed within the run's noise; reported, no
+  speed claim, the rule stays. 24 cards run 600 frames: master clock at frame 600 equal to
+  pcengine-python `a7d14f9` on all 24.
+
 ### The blanking flag from the display start; state version 5 (2026-12-24)
 
 - Transcribed from pcengine-python `9556c49` (line-2026-12-23), as in pcengine-rust:
