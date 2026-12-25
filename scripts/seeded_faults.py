@@ -337,14 +337,14 @@ FAULTS = {
     ),
     "mwr-fields-live": (
         "vdc/chip.rs",
-        "let mwr = self.mwr_cache | (regs.mwr() & 0x80);",
-        "let mwr = regs.mwr();",
+        "let mwr = self.mwr_cache | (self.regs.mwr() & 0x80);",
+        "let mwr = self.regs.mwr();",
         "the sprite scan reads MWR's SM live, not as the last vertical blanking took it",
     ),
     "vwr-write-not-stopped-for-the-wait": (
         "vdc/chip.rs",
-        "            if self.serve && self.bsy() {\n                // `data_access` would wait: the board serves it first (module notes)\n                self.serve_wanted = true;\n                return;\n            }\n            // a second data access",
-        "            // a second data access",
+        "        if HELD_REGISTERS.contains(&register) {\n            if self.serve && self.bsy() {\n                // `data_access` would wait: the board serves it first (module notes); stop before\n                // anything changes so the byte is stored only when the access is made again\n                self.serve_wanted = true;\n                return;\n            }\n            // while an access is pending, either byte holds the CPU until it commits\n            mclk = self.data_access(mclk);\n        }",
+        "        if HELD_REGISTERS.contains(&register) {\n            if self.serve && self.bsy() && !(register == r::VRW && msb) {\n                // `data_access` would wait: the board serves it first (module notes); stop before\n                // anything changes so the byte is stored only when the access is made again\n                self.serve_wanted = true;\n                return;\n            }\n            // while an access is pending, either byte holds the CPU until it commits\n            if !(register == r::VRW && msb) {\n                mclk = self.data_access(mclk);\n            }\n        }",
         "a VWR write while one is pending does not stop for the board's wait (issue 0004)",
     ),
     # psg
@@ -491,6 +491,12 @@ FAULTS = {
         "            if let Some(vdc_at) = vdc.next_event() {\n                at = at.min(vdc_at);\n            }\n",
         "            let _ = vdc.next_event();\n",
         "the event horizon leaves out the VDC's next event (the raster compare's, with the scroll's)",
+    ),
+    "horizon-forgets-the-pending-word": (
+        "board.rs",
+        "            if let Some(vdc_at) = vdc.next_event() {\n                at = at.min(vdc_at);\n            }\n",
+        "            if let Some(vdc_at) = vdc.next_event() {\n                if !vdc.bsy() {\n                    at = at.min(vdc_at);\n                }\n            }\n",
+        "the event horizon leaves out a VDC's next event while a word is pending (the sprite fetch's commit in the blanking)",
     ),
     "next-event-forgets-the-raster": (
         "vdc/sequencer.rs",

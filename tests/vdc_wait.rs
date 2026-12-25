@@ -7,7 +7,7 @@
 use pcengine_rust::board::{Board, BoardOptions};
 use pcengine_rust::cards::RomCard;
 use pcengine_rust::fake_devices::{LockstepPath, ScriptedCpu};
-use pcengine_rust::machine::{Machine, LINE_CLOCKS, PC_ENGINE};
+use pcengine_rust::machine::{Machine, CPU_CLOCKS_HIGH, LINE_CLOCKS, PC_ENGINE};
 use pcengine_rust::psg::Psg;
 use pcengine_rust::system::System;
 use pcengine_rust::vdc::regs as r;
@@ -243,6 +243,78 @@ fn a_waited_vram_write_is_made_where_the_wait_ended() {
         "made where the wait ended, outside the width: committed at once"
     );
     assert_eq!((vdc.vram[0x100], vdc.vram[0x101]), (0x1234, 0x5678));
+}
+
+/// The CPU's wait while the next line's sprites are fetched [mfr: MWR table (b), 2.4.1 (6);
+/// OBSERVED on Mesen2, pcengine-python docs/sprite-fetch.md; Beetle PCE has no such wait, and no
+/// console has judged it]: a word written in the fetch window is pending to the fetch's end, and
+/// a write to MAWR's low byte through the board holds the CPU until then; the byte is stored
+/// after the wait.
+#[test]
+fn a_mawr_low_byte_waits_for_the_sprite_fetch_through_the_board() {
+    // Standard 256x224, 5 MHz (divider 4): the display width ends 237 + (2 + 1 + 31 + 1) * 8 * 4
+    // = 1357 clocks into the line; one sprite pattern at SM 0 takes 4 dots * 4 = 16 clocks.
+    const DISPLAY_END: i64 = 237 + (2 + 1 + 0x1F + 1) * 8 * 4;
+    const FETCH_END: i64 = DISPLAY_END + 4 * 4;
+    let board = Board::new(BoardOptions {
+        machine: FIXED_263,
+        ..BoardOptions::default()
+    })
+    .unwrap();
+    let mut cpu = ScriptedCpu::new(board, true);
+    standard_display(&mut cpu, 0x00C0);
+    {
+        let vdc = &mut cpu.board.vdcs[0];
+        // one sprite, 64 lines tall from display line 0, so the line to come asks for one pattern
+        vdc.sat[..4].copy_from_slice(&[64, 32, 0x0200, 0x2000]);
+        vdc.vram[0x0142] = 0xAAAA;
+    }
+    vdc_reg(&mut cpu, r::MAWR, 0x0100);
+    // frame 1, frame line 40 (a display line: the display period starts at line 25), with the
+    // first VWR write to fall at 1358 clocks into it, inside the fetch window [1357, 1373)
+    let line = LINE_CLOCKS * (263 + 40);
+    cpu.board.advance(line + 1343 - cpu.board.mclk);
+    cpu.write(VDC_ADDR, r::VRW as u8);
+    cpu.write(VDC_ADDR + 2, 0x34);
+    cpu.write(VDC_ADDR + 3, 0x12); // pending; commits at the fetch's end
+    let vdc = &cpu.board.vdcs[0];
+    assert!(vdc.bsy());
+    assert_eq!(vdc.regs.value[r::MAWR], 0x0101, "the word advanced MAWR");
+    let high_at = cpu.board.mclk;
+    assert!(
+        high_at >= line + DISPLAY_END && high_at < line + FETCH_END,
+        "the word went in at {} (fetch window {}..{})",
+        high_at - line,
+        DISPLAY_END,
+        FETCH_END
+    );
+    cpu.write(VDC_ADDR, r::MAWR as u8); // register select does not wait
+    let before_low = cpu.board.mclk;
+    assert!(
+        before_low < line + FETCH_END,
+        "the low byte comes in the fetch window"
+    );
+    cpu.write(VDC_ADDR + 2, 0x42); // MAWR's low byte: waits for the fetch to end
+    assert_eq!(
+        cpu.board.mclk,
+        line + FETCH_END + CPU_CLOCKS_HIGH,
+        "held to the fetch's end (and the access's stretch cycle)"
+    );
+    let vdc = &cpu.board.vdcs[0];
+    assert!(!vdc.bsy());
+    assert_eq!(
+        vdc.regs.value[r::MAWR],
+        0x0142,
+        "the low byte stored after the wait"
+    );
+    assert_eq!(
+        vdc.vram[0x0100], 0x1234,
+        "the pending word committed at its address"
+    );
+    assert_eq!(
+        vdc.vram[0x0142], 0xAAAA,
+        "the byte went to MAWR, not to VRAM"
+    );
 }
 
 /// MWR's sprite access width (SM) is taken at the vertical blanking, not live [mfr: MWR "valid

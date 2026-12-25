@@ -16,17 +16,24 @@
 #   install the core from instead of the pyproject's GitHub pin (its own dependency,
 #   6502-python, still comes by the core's pin).
 set -euo pipefail
-# 9556c49 (2026-12-23, line-2026-12-23): the vertical blanking flag hangs from the display
-# start (24 dots before it, `vblank_lead` for `vblank_dots`), the first display line's scroll is
-# right at every HDS (early latch and latch for `_stepped`), save states version 2 (the CPU's
-# `opcode`, huc6280-python 1fcc0ed; a refused CPU part raises StateError; state.MOVED gone), the
-# pins under it (huc6270-python adadbe0, huc6280-python 1fcc0ed), the lockstep's power-on colour
-# table written anew and the Barbarian ST study in docs (no core change in it). Over 1c17a20
-# (the raster compare hangs from the display's end and the scroll is taken in one step),
-# over 4fd534c (socket 5's `PortDevice.next_due()`) and 62d878c (its history reset 647de63,
-# 2026-11-21, 03ac699's board, the core's repin below, and the GPL clean-out and
-# author-respect passes; src/ unchanged).
-COMMIT=9556c49021a2015a65f2f16a9f97594727785d31
+# a7d14f9 (2026-12-24, pce-joined-2026-12-23): pins huc6270-python 49ea495 (the CPU waits while
+# sprites are fetched, pcengine-python docs/sprite-fetch.md: the machine changes, no saved field
+# does); joins the sprite-fetch and VRAM-transfer studies (docs/sprite-fetch.md, docs/vram-dma.md,
+# the probe cards and the compare notes) to the line branch; no change in src/ or tests/. Over
+# 9556c49 (2026-12-23, line-2026-12-23): the vertical blanking flag hangs from the display start
+# (24 dots before it, `vblank_lead` for `vblank_dots`), the first display line's scroll is right
+# at every HDS (early latch and latch for `_stepped`), save states version 2 (the CPU's `opcode`,
+# huc6280-python 1fcc0ed; a refused CPU part raises StateError; state.MOVED gone), the pins under
+# it (huc6270-python adadbe0, huc6280-python 1fcc0ed), the lockstep's power-on colour table
+# written anew and the Barbarian ST study in docs (no core change in it). Over 1c17a20 (the raster
+# compare hangs from the display's end and the scroll is taken in one step), over 4fd534c (socket
+# 5's `PortDevice.next_due()`, honoured by the board, 7b17f76, and its status row), over 62d878c
+# (its history reset 647de63, 2026-11-21, 03ac699's board, the core's repin below, and the GPL
+# clean-out and author-respect passes: scripts, tests, docs; src/ unchanged).
+COMMIT=a7d14f96f85ac09221bf734caad45fc011e30656
+# huc6270-python is pinned at 49ea495 too (pyproject.toml); after installing, check the core has
+# the rule: python -c "from huc6270_python.sequencer import Sequencer; print(hasattr(Sequencer,
+# 'line_to_come'))" must print True (its version number did not change).
 # 1fcc0ed: huc6280-python's CPUState.opcode and refusal of halted=True (2026-12-23), the pin
 # the reference's pyproject names; over 03d1247 (its history reset 5cff9e8, 6ce348e's core, with
 # 6502-python repinned).

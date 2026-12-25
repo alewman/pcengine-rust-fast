@@ -870,7 +870,9 @@ impl Board {
 
     /// A VDC holds the CPU (/BUSY on RDY) until its pending VRAM access is served: run every
     /// device, the line clock included, event by event until then, and return that time. The
-    /// held clocks reach `mclk` when the access returns (`hold`); issue 0004.
+    /// held clocks reach `mclk` when the access returns (`hold`); issue 0004. In the blanking the
+    /// wait may be the sprite pattern fetch's end (huc6270-python 49ea495, docs/sprite-fetch.md):
+    /// the board serves it the same way, through `page_write` and `serve_access`.
     pub(crate) fn serve_vram(&mut self, index: usize) -> i64 {
         let mut now = self.mclk;
         while self.vdcs[index].bsy() {
