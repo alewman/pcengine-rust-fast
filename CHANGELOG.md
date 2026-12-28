@@ -5,6 +5,31 @@ Not on crates.io; pin a commit (README).
 
 ## Unreleased
 
+### A CPU access to VRAM takes time (2026-12-28, behaviour)
+
+- Carried from pcengine-python `ebda2c8` (which pins huc6270-python `bbcfbb1`) through
+  huc6270-rust-fast `d2ec802`: a CPU access to VRAM takes 6 dots (`ACCESS_LATENCY_DOTS`) at
+  the next dot, then the CPU's next slot, and none is done in the first 8 dots
+  (`SYNC_WINDOW_DOTS`) of the VDC's horizontal sync (`Vdc.access_done`; pcengine-python
+  `docs/vram-access.md`: TEST ROM for the 6 dots and the stop's existence, FITTED for their
+  sizes, OBSERVED on Mesen2 for the stop's place; no console has judged it). Pins move:
+  reference `a7d14f9` -> `ebda2c8` (huc6270-python `49ea495` -> `bbcfbb1`), huc6270-rust-fast
+  `0f618bf` -> `d2ec802`; huc6280-rust-fast stays `6d60d4c`. No board `src/` change: the
+  horizon reads each VDC's `next_event()` live, which carries the new commit time.
+  Saved-state format version 5 is unchanged (no field is new). `tests/vdc_wait.rs` follows
+  the new timing: two expectations updated,
+  `a_vram_word_asked_in_the_sync_stop_commits_at_its_end_through_the_board` new;
+  `scripts/pce_trace.py`'s `LockstepPort.next_due()` returns `None` (the reference's
+  `PortDevice` default). `scripts/ladder.sh`: the recorded missed list is `wait-not-settled`
+  alone (the other two blind spots are caught since the access time). `cargo test` 74 pass;
+  lockstep 275 of 275; save states 18 of 18; wait skip 275 of 275 (191 skipped); 94 of 95
+  faults caught, `wait-not-settled` missed as recorded. Speed on three cards against the build
+  before (`eb2f918`, 24 rounds a side, three layouts): overall x0.995, x0.860, x0.954;
+  Barbarian ST and Bomberman '94 slower on every layout, Super Star Soldier mixed; two earlier
+  8-round runs of the same builds gave overall x0.949, x0.915, x1.227 and x0.996, x1.001,
+  x1.156 (shared-machine noise); reported, no speed claim, the rule is a correctness change and
+  stays whatever it costs.
+
 ### The CPU's wait while the next line's sprites are fetched (2026-12-25, behaviour)
 
 - Carried from pcengine-rust `520620c` (huc6270-python `49ea495` through huc6270-rust-fast

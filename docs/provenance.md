@@ -70,3 +70,13 @@ start; Beetle PCE has no such wait; HYPOTHESIS for SB read at the access; no con
 it. The fork's `chip.rs` (`earlier`, `holding`, `next_event`, `catch_up`,
 `render_line`/`row_into`, `drawn_row`) is kept. No emulator source was opened; the cores remain
 huc6280-rust-fast and huc6270-rust-fast (clean). Saved state format version 5 is unchanged.
+
+## Note, 2026-12-28: a CPU access to VRAM takes time
+
+`Cargo.toml`/`Cargo.lock` pin huc6270-rust-fast `d2ec802` (huc6270-python `bbcfbb1`),
+`scripts/fetch_pcenginepython.sh` pins pcengine-python `ebda2c8` (`docs/vram-access.md`), and
+`tests/vdc_wait.rs` and `scripts/pce_trace.py` follow the new timing (`LockstepPort.next_due()`
+returns `None`, the reference's `PortDevice` default); huc6280-rust-fast stays `6d60d4c`. No
+board `src/` change: the horizon reads each VDC's `next_event()` live, which carries the commit
+time from `access_done`. No emulator source was opened; the cores remain huc6280-rust-fast and
+huc6270-rust-fast (clean). Saved state format version 5 is unchanged.

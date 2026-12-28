@@ -10,6 +10,69 @@ miss). Since 2026-12-03 it also runs the wait skip's whole-state check (`scripts
 The "Status" and "Speed" sections that were in the README have the rest; since 2026-12-22 they
 are in [fast-manual.md](fast-manual.md).
 
+## Where it stands (2026-12-28, gate at `e0dbb29` on branch `access-time-2026-12-27`)
+
+The carry of the VRAM access time: huc6270-python `bbcfbb1` through huc6270-rust-fast
+`d2ec802`, reference pcengine-python `ebda2c8` (`docs/vram-access.md`). The rule: a CPU
+access to VRAM takes 6 dots (`ACCESS_LATENCY_DOTS`) at the next dot, then the CPU's next
+slot, and none is done in the first 8 dots (`SYNC_WINDOW_DOTS`) of the VDC's horizontal sync
+(`Vdc.access_done`; the VDC's own sync is `(HDE + 1)` characters after the display width's
+end when that comes first, else the VCE's `SYNC_REACHES_VDC_CLOCKS` = 141 clocks after
+`hsync`). Evidence: TEST ROM for the 6-dot latency and the existence of the stop (Covell's
+CPU test, "X-cycle" screen, against photographs); FITTED for 6 dots and 6-10 dots for the
+stop's length (8 taken); OBSERVED on Mesen2 for the stop's place; no console has judged the
+rule. huc6280-rust-fast stays `6d60d4c`.
+
+| Check | Command | Count | Commit, date |
+| --- | --- | --- | --- |
+| The pins | `Cargo.toml`, `scripts/fetch_pcenginepython.sh` | huc6280-rust-fast `6d60d4c`, huc6270-rust-fast `d2ec802`, pcengine-python `ebda2c8` | `e0dbb29`, 2026-12-28 |
+| Format and lint | `cargo fmt --check`, `cargo clippy -D warnings` (stable), in the precheck | clean | `e0dbb29`, 2026-12-28 |
+| Unit and document tests | `cargo test --release` in `scripts/ladder.sh` | 74 pass | `e0dbb29`, 2026-12-28 |
+| Side by side with the reference's recorded runs | `scripts/lockstep.py --reference-cache external/refcache` (in `scripts/ladder.sh`) | 275 of 275 cases identical; the reference at pcengine-python `ebda2c8` (the parent's fresh traces at that commit) | `e0dbb29`, 2026-12-28 |
+| Save states and run-ahead | in `scripts/ladder.sh` | 18 of 18 titles | `e0dbb29`, 2026-12-28 |
+| Idle-loop step ("wait skip") on against off, whole state every frame | `scripts/skipcheck.py` | 275 of 275 identical, 191 of them skipped | `e0dbb29`, 2026-12-28 |
+| Faults put in on purpose | `scripts/seeded_faults.py` | 95 faults: 94 caught, 1 missed: the recorded blind spot `wait-not-settled` | `e0dbb29`, 2026-12-28 |
+| Speed on three cards against the build before this carry, three code layouts | `ROUNDS=24 CPU=14 scripts/ab.sh` | overall x0.995, x0.860, x0.954 (Barbarian ST and Bomberman '94 slower on every layout; Super Star Soldier mixed; table below) | `e0dbb29`, 2026-12-28 |
+
+The identity rows are `scripts/ladder.sh --faults` on 2026-12-28 18:30:46-18:47:13Z, with `JOBS=8`,
+the reference traces from the parent's gate at `ebda2c8`. No board `src/` change: `horizon`
+reads each VDC's `next_event()` live, which carries a word's commit time from
+`access_done`, and the wait skip is unchanged (`skipcheck.py` clean on all 275 cases).
+Saved-state format version 5 is unchanged (no field is new). New test
+`a_vram_word_asked_in_the_sync_stop_commits_at_its_end_through_the_board` in
+`tests/vdc_wait.rs` (two expectations updated: the waited VRAM write has its own latency
+after the wait's end, and the MAWR low byte waits for the word's commit).
+`scripts/pce_trace.py`'s `LockstepPort` gains `next_due()` returning `None` (the reference's
+`PortDevice` default; the two port socket cases failed without it). Seeded faults:
+`served-access-made-at-the-old-time` is caught now by rung 5 `sock-path-rtype` and
+`accesses-after-a-stop-made` by `cargo test`; no fault text changed; the recorded missed list
+in `scripts/ladder.sh` and docs/seeded-faults.md is `wait-not-settled` alone.
+
+**Speed** (`ROUNDS=24 CPU=14 scripts/ab.sh <old eb2f918> <new e0dbb29> --behaviour-changed
+--only "Barbarian ST|Super Star Soldier|Bomberman '94" --card ...`, 24 rounds a side, one pinned
+core, three layouts; the write-heavy cards compute different master clocks under the rule, so
+`--behaviour-changed`; WSL Ubuntu 24.04 on the dev PC, quiet WSL, load 0.4 to 1.1;
+2026-12-28 18:56:21-18:59:02Z; `ab-pcengine-rust-fast-speed-24.log`). A = `eb2f918` (main,
+huc6270-rust-fast `0f618bf`), B = `e0dbb29` (huc6270-rust-fast `d2ec802`):
+
+| Card | default | nf5 | nf6 |
+| --- | --- | --- | --- |
+| Barbarian (World) (Atari ST) | x0.966 (1819.2 -> 1756.7 fps) | x0.979 (1773.9 -> 1737.5 fps) | x0.935 (1855.1 -> 1733.6 fps) |
+| Super Star Soldier (USA) | x1.071 (5002.2 -> 5358.5 fps) | x0.918 (5104.9 -> 4685.6 fps) | x1.008 (5002.1 -> 5044.3 fps) |
+| Bomberman '94 (Japan) | x0.954 (3344.6 -> 3189.1 fps) | x0.708 (3128.6 -> 2215.8 fps) | x0.922 (3613.2 -> 3332.7 fps) |
+| overall (geometric mean) | x0.995 | x0.860 | x0.954 |
+
+The shared PC is noisy at this scale: two earlier 8-round runs of the same builds (18:52-18:56Z,
+`ROUNDS=8 CPU=6`; `ab-pcengine-rust-fast-speed.log`, `ab-pcengine-rust-fast-speed-rerun.log`)
+gave overall x0.949, x0.915, x1.227 and x0.996, x1.001, x1.156, their per-title figures swinging
+from Super Star Soldier x0.889 to x1.594 and from 875.8 fps (nf6 Barbarian ST, A, first run) to
+1855.1 fps (same build, 24 rounds). In the 24-round run Barbarian ST and Bomberman '94 are
+slower on all three layouts and Super Star Soldier is mixed; no speed claim is made. It is a
+correctness change and stays whatever it costs.
+
+**Branches.** `main` (`eb2f918`); `access-time-2026-12-27` (`e0dbb29` plus this documentation
+commit). Nothing pushed.
+
 ## Where it stands (2026-12-25, gate at `589c200` on branch `carry-pce-sprite`)
 
 Two kinds of claim, kept apart. The identity rows compare this fork with the reference's recorded

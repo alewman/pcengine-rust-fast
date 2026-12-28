@@ -38,11 +38,13 @@ is next due, with two test cases), not merged yet. What was tried and removed: d
 
 **Not known.** Anything about the real console: this fork is checked against pcengine-rust and
 the Python reference only, and is as right as they are and no more (the sprite-fetch wait
-rests on Mesen2 alone, OBSERVED, Beetle PCE having no such wait). Speed on the hardware it
-was made for: every figure is from one desktop processor (natively, under Node, in headless
-Chromium); no phone or low-power device was measured. One SuperGrafx game's browser runs were
-bimodal for a reason not found. Three faults put in on purpose are caught by no check, the same
-three as in pcengine-rust ([docs/seeded-faults.md](docs/seeded-faults.md)).
+rests on Mesen2 alone, OBSERVED, Beetle PCE having no such wait; the VRAM access time rests on
+a TEST ROM for its 6 dots, FITTED for their sizes and OBSERVED on Mesen2 for the sync stop).
+Speed on the hardware it was made for: every figure is from one desktop processor (natively,
+under Node, in headless Chromium); no phone or low-power device was measured. One SuperGrafx
+game's browser runs were bimodal for a reason not found. One fault put in on purpose is caught
+by no check, the same one as in pcengine-rust, `wait-not-settled`
+([docs/seeded-faults.md](docs/seeded-faults.md)).
 
 ## A short example
 
@@ -98,19 +100,19 @@ faster where that matters. Neither says anything about the hardware.
 | Side by side with the reference's recorded runs | 275 cases: 180 HuCards, 23 longer runs with sound, Covell's timing test, and 71 cases with a test device in a socket or a switch off its default | 275 of 275 identical on every frame: the CPU's bus log, the picture, the sound, the CPU's state. The same recordings pcengine-rust is checked against |
 | Idle-loop step on against off | every case run both ways, the whole machine state compared each frame | 275 of 275 identical; 191 of them take the step |
 | Save states | 18 games saved, loaded and continued; run-ahead | 18 of 18 |
-| Faults put in on purpose | 95 one-line faults, in the parent's code and in this fork's shortcuts | 92 caught, 3 missed (named above): the checks can fail |
-| `cargo test` | 73 tests, this README's example among them | the parent's unit tests and the fork's own invariants |
+| Faults put in on purpose | 95 one-line faults, in the parent's code and in this fork's shortcuts | 94 caught, 1 missed (the one named above): the checks can fail |
+| `cargo test` | 74 tests, this README's example among them | the parent's unit tests and the fork's own invariants |
 | Speed (`scripts/ab.sh`; the player's build in headless Chromium) | both sides built under three code layouts, timed in alternation on one pinned core, every picture and sample checksummed equal; in the browser, the build before and after | a change is kept only if it wins on every layout (one build can win by luck of where the linker puts code); the figures above |
 
-The identity checks were last run in full on 2026-12-25 at `589c200` (`scripts/ladder.sh
---faults`, branch `carry-pce-sprite`): 73 tests passed, 275 of 275 cases identical to
-pcengine-python `a7d14f9` (the parent's fresh reference traces), 18 of 18 save-state titles,
-275 of 275 identical with the wait skip and without (191 skipped), 92 of 95 faults caught (the
-three named above missed), and 24 of 24 cards at the same master clock at frame 600. `fmt` and
-`clippy -D warnings` were clean in the precheck (this fork's ladder script does not run them).
-The recorded runs come from pcengine-rust's cache or the reference itself; continuous
-integration runs `cargo test` and Covell's test. [docs/status.md](docs/status.md) has the rest,
-including the speed on three cards of this carry against the build before it.
+The identity checks were last run in full on 2026-12-28 at `e0dbb29` (`scripts/ladder.sh
+--faults`, branch `access-time-2026-12-27`): 74 tests passed, 275 of 275 cases identical to
+pcengine-python `ebda2c8` (the parent's fresh reference traces), 18 of 18 save-state titles,
+275 of 275 identical with the wait skip and without (191 skipped), 94 of 95 faults caught (the
+one named above missed). `fmt` and `clippy -D warnings` were clean in the precheck (this fork's
+ladder script does not run them). The recorded runs come from pcengine-rust's cache or the
+reference itself; continuous integration runs `cargo test` and Covell's test.
+[docs/status.md](docs/status.md) has the rest, including the speed on three cards of this
+carry against the build before it.
 
 ```console
 cargo test --release               # the unit tests and this README's example: needs no game
@@ -125,14 +127,16 @@ the specification, where hardware behaviour is defined and corrected; the Rust o
 it line by line and must match it on every bus cycle; the fast one (this) may optimise freely
 but must not change a cycle, and must show a speed gain on every code layout it is measured on.
 A wrong behaviour found here is reported to pcengine-python, fixed there, and arrives here by
-carrying pcengine-rust's changes (last merged at its `d37a0fb`; the parent's sprite-fetch carry
-`520620c` is carried here in its own commit, as before). It is built on the fast versions of two
-separate cores, each depended on at a fixed commit (a pin):
+carrying pcengine-rust's changes (last merged at its `d37a0fb`; the parent's carries since, the
+sprite-fetch wait `520620c` and the VRAM access time `6424d27`, are carried here in their own
+commits). It is built on the fast versions of two separate cores, each depended on at a fixed
+commit (a pin):
 [huc6280-rust-fast](https://github.com/alewman/huc6280-rust-fast) (the CPU, `6d60d4c`) and
-[huc6270-rust-fast](https://github.com/alewman/huc6270-rust-fast) (the video chip, `0f618bf`),
-both merged on main (their `carry-pce-line` branches' carries are on main).
-Branch `carry-pce-sprite` (on `main` `041c037`) follows pcengine-python `a7d14f9` (the CPU waits
-while the next line's sprites are fetched, 2026-12-24) through that core.
+[huc6270-rust-fast](https://github.com/alewman/huc6270-rust-fast) (the video chip, `d2ec802`),
+both merged on main (their carries are on main).
+Branch `access-time-2026-12-27` (on `main` `eb2f918`) follows pcengine-python `ebda2c8` (a CPU
+access to VRAM takes 6 dots and the sync stop, 2026-12-27) through that core; the sprite-fetch
+wait came before it in `carry-pce-sprite`.
 The family's browser player, play-pce, is built on it, with the SuperGrafx and CD add-on crates.
 
 ## More to read

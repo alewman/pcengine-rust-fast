@@ -286,3 +286,10 @@ word is pending and is caught by rung 5 `sock-path-rtype`). The parent's two VDC
 and its two-VDC decode test writes ST2 in the loop, as pcengine-rust's docs/seeded-faults.md
 records; `decode-again-repeats-accesses` is caught by `cargo test` again. No name joined the
 three recorded blind spots, and none of them was caught.
+
+**2026-12-28 (the VRAM access time's carry, pcengine-python `ebda2c8`): 95 faults, 94 caught, 1
+missed** — the one recorded blind spot `wait-not-settled`, left alone in `RECORDED_MISSED`.
+The other two of the three are caught since the access time: `served-access-made-at-the-old-time`
+by rung 5 (`sock-path-rtype`), `accesses-after-a-stop-made` by `cargo test`
+(`tests/vdc_wait.rs`). No fault text changed (each fragment was checked against
+huc6270-rust-fast `d2ec802`).
