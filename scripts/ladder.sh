@@ -23,9 +23,11 @@ nice python3 "$ROOT/scripts/state_roundtrip.py" --jobs "$JOBS" | tail -1
 # The wait skip's whole-state check: every case with the skip and without (docs/wait-skip.md).
 nice python3 "$ROOT/scripts/skipcheck.py" --jobs "$JOBS" | tail -3
 if [ "${1:-}" = "--faults" ]; then
-    # The three recorded blind spots: faults on the board's VDC wait that no check sees
-    # (docs/seeded-faults.md). The rung passes when exactly these are missed.
-    RECORDED_MISSED="accesses-after-a-stop-made served-access-made-at-the-old-time wait-not-settled"
+    # The one recorded blind spot: a fault on the board's VDC wait that no check sees
+    # (docs/seeded-faults.md). The rung passes when exactly this is missed; the other two
+    # blind spots of before are caught since the access time (served-access-made-at-the-old-time
+    # by rung 5 `sock-path-rtype`, accesses-after-a-stop-made by `cargo test`).
+    RECORDED_MISSED="wait-not-settled"
     FAULTS=$(nice python3 "$ROOT/scripts/seeded_faults.py" --jobs "$JOBS") || true
     printf '%s\n' "$FAULTS" | tail -1
     # The script's exit status is 1 for the recorded misses too, so its total is what shows that

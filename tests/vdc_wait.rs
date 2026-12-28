@@ -215,7 +215,8 @@ fn a_decode_made_again_after_a_wait_does_not_repeat_the_accesses_made_before_it(
 /// A VRAM write the CPU waited for is made where the wait ended (the reference's
 /// `_data_access`: `mclk = max(served, mclk)`). With MWR's access mode 3 the CPU has no slot in
 /// the display, so a first VWR write is pending until the display width ends; a second waits
-/// for it, and is made after the width, where it commits at once: not pending past the access.
+/// for it and is made after the width; there it has its own latency to run (huc6270-python
+/// bbcfbb1: 6 dots at the next dot, then a CPU slot), and commits a few dots after the width.
 #[test]
 fn a_waited_vram_write_is_made_where_the_wait_ended() {
     let board = Board::new(BoardOptions {
@@ -241,17 +242,21 @@ fn a_waited_vram_write_is_made_where_the_wait_ended() {
     assert!(cpu.board.mclk > before + 100, "the CPU was held");
     let vdc = &cpu.board.vdcs[0];
     assert!(
-        !vdc.bsy(),
-        "made where the wait ended, outside the width: committed at once"
+        vdc.bsy(),
+        "made where the wait ended: its own latency to run"
     );
+    cpu.board.advance(64); // 6 dots (24 clocks), to a dot, then the slot: committed
+    let vdc = &cpu.board.vdcs[0];
+    assert!(!vdc.bsy(), "committed a few dots after the wait ended");
     assert_eq!((vdc.vram[0x100], vdc.vram[0x101]), (0x1234, 0x5678));
 }
 
 /// The CPU's wait while the next line's sprites are fetched [mfr: MWR table (b), 2.4.1 (6);
 /// OBSERVED on Mesen2, pcengine-python docs/sprite-fetch.md; Beetle PCE has no such wait, and no
-/// console has judged it]: a word written in the fetch window is pending to the fetch's end, and
-/// a write to MAWR's low byte through the board holds the CPU until then; the byte is stored
-/// after the wait.
+/// console has judged it]: a word written in the fetch window is pending (huc6270-python bbcfbb1:
+/// its own 6 dots at the next dot, then a CPU slot, take it past the fetch's end), and a write
+/// to MAWR's low byte through the board holds the CPU until the word commits; the byte is
+/// stored after the wait.
 #[test]
 fn a_mawr_low_byte_waits_for_the_sprite_fetch_through_the_board() {
     // Standard 256x224, 5 MHz (divider 4): the display width ends 237 + (2 + 1 + 31 + 1) * 8 * 4
@@ -296,11 +301,14 @@ fn a_mawr_low_byte_waits_for_the_sprite_fetch_through_the_board() {
         before_low < line + FETCH_END,
         "the low byte comes in the fetch window"
     );
-    cpu.write(VDC_ADDR + 2, 0x42); // MAWR's low byte: waits for the fetch to end
+    cpu.write(VDC_ADDR + 2, 0x42); // MAWR's low byte: waits for the word's commit
+                                   // the word asked at 1361: 6 dots (24 clocks) end at 1385, a dot boundary counted from the
+                                   // display's start (333 + 263 * 4); the fetch ends at 1373; the blanking gives the slot at
+                                   // 1385; the stop (1506..1538) is later. The access adds its stretch cycle.
     assert_eq!(
         cpu.board.mclk,
-        line + FETCH_END + CPU_CLOCKS_HIGH,
-        "held to the fetch's end (and the access's stretch cycle)"
+        line + 1385 + CPU_CLOCKS_HIGH,
+        "held to the word's commit after the fetch's end (and the access's stretch cycle)"
     );
     let vdc = &cpu.board.vdcs[0];
     assert!(!vdc.bsy());
@@ -354,4 +362,38 @@ fn the_sprite_access_width_waits_for_the_vertical_blanking() {
         row[24], 0x155,
         "the frame's sprites keep the width the last vblank took"
     );
+}
+
+/// The access-time rule (huc6270-python bbcfbb1, under trial; TEST ROM for the 6 dots and the
+/// 8-dot stop, OBSERVED on Mesen2 for the stop's place): no CPU access is done in the first 8
+/// dots of the VDC's horizontal sync. A word whose 6 dots end there commits at the stop's end,
+/// and the board's event horizon carries that commit time (the VDC's next event includes a
+/// pending word's commit), so advancing the board to it stores the word.
+#[test]
+fn a_vram_word_asked_in_the_sync_stop_commits_at_its_end_through_the_board() {
+    let board = Board::new(BoardOptions {
+        machine: FIXED_263,
+        ..BoardOptions::default()
+    })
+    .unwrap();
+    let mut cpu = ScriptedCpu::new(board, true);
+    standard_display(&mut cpu, 0x0080);
+    vdc_reg(&mut cpu, r::MAWR, 0x0100);
+    cpu.write(VDC_ADDR, r::VRW as u8);
+    cpu.write(VDC_ADDR + 2, 0x34);
+    let line = LINE_CLOCKS * (263 + 40);
+    // 117 clocks after the next line's hsync (1482 clocks from this line's start): 6 dots of 4
+    // clocks end at 1506, the VCE's sync reaches the VDC (1365 + 141), in the stop 1506..1538
+    let asked = line + 1482;
+    cpu.board.advance(asked - CPU_CLOCKS_HIGH - cpu.board.mclk);
+    cpu.write(VDC_ADDR + 3, 0x12);
+    assert_eq!(cpu.board.mclk, asked + CPU_CLOCKS_HIGH); // the hardware page's stretch cycle
+    let vdc = &cpu.board.vdcs[0];
+    assert!(vdc.bsy(), "no word is stored in the stop's first dots");
+    let commit = line + 1538; // the stop's end: 8 dots of 4 clocks after 1506
+    cpu.board.advance(commit - cpu.board.mclk);
+    assert_eq!(cpu.board.mclk, commit);
+    let vdc = &cpu.board.vdcs[0];
+    assert!(!vdc.bsy(), "the word committed at the stop's end");
+    assert_eq!(vdc.vram[0x100], 0x1234);
 }

@@ -146,6 +146,9 @@ class LockstepPort:
         level = mclk >= self.PERIOD and mclk % self.PERIOD < self.WIDTH
         self.pins.irq2.set("lockstep-port", level)
 
+    def next_due(self):
+        return None  # every cycle (pcengine-python sockets.PortDevice.next_due's default)
+
     def reset(self, kind) -> None:
         self.register = 0
 
